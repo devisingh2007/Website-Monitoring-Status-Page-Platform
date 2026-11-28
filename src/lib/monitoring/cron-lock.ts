@@ -7,7 +7,7 @@ const LOCK_DURATION = 3 * 60 * 1000;
 export async function acquireCronLock() {
   const ownerToken = randomUUID();
   const now = new Date();
-
+const expiresAt=new Date(now.getTime()+LOCK_DURATION);
   try {
     const lock = await CronLock.findOneAndUpdate(
       {
@@ -17,7 +17,7 @@ export async function acquireCronLock() {
       {
         $set: {
           ownerToken,
-          expiresAt: new Date(now.getTime() + LOCK_DURATION),
+          expiresAt,
         },
       },
       {
@@ -30,7 +30,7 @@ export async function acquireCronLock() {
     await CronLock.create({
       _id: LOCK_ID,
       ownerToken,
-      expiresAt: new Date(now.getTime() + LOCK_DURATION),
+      expiresAt,
     });
 
     return ownerToken;
@@ -56,9 +56,9 @@ export async function renewCronLock(ownerToken: string) {
   );
   return result.modifiedCount === 1;
 }
-export async function releaseCronLock(ownerToker: string) {
+export async function releaseCronLock(ownerToken: string) {
   await CronLock.deleteOne({
     _id: LOCK_ID,
-    ownerToker,
+    ownerToken,
   });
 }

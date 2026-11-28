@@ -27,6 +27,7 @@ const CronLockSchema=new Schema<CronLockLook>({
     versionKey:false,
 });
 
+CronLockSchema.index({expiresAt:1},{expireAfterSeconds:0});
 const CronLock:Model<CronLockLook>=mongoose.models.CronLock||mongoose.model<CronLockLook>("CronLock",CronLockSchema);
 
 export default CronLock;
