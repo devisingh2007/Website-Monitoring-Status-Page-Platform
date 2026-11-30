@@ -1,32 +1,44 @@
 import mongoose from "mongoose";
 
-const MONGODB_URI = process.env.MONGODB_URI;
-
-if (!MONGODB_URI) {
-  throw new Error("Add MONGODB_URI in .env.local");
+interface MongooseCache {
+  connection: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
 }
 
-// global me cache, taaki hot reload me connection dobara na bane
-let cached = (global as any).mongoose; // bar bar db ko connect karna na pade devlopment esay 
-//                                      //? .mongoose bas verible ka name hai jisme ham global me rakh rhe hai 
-
-if (!cached) {
-  cached = (global as any).mongoose = { connection: null, promise: null };  // agra global me n mile to ek nya null vala bnana
+declare global {
+  var mongooseCache: MongooseCache | undefined;
 }
 
-async function connectDB() {
-  if (cached.connection) return cached.connection;   // pehle se connected hai to wahi de dega 
+const cached: MongooseCache = globalThis.mongooseCache ?? {
+  connection: null,
+  promise: null,
+};
 
-  if (!cached.promise) { 
-    cached.promise = mongoose.connect(MONGODB_URI as string, { // cached.promise  //!Reuses an ongoing connection
+globalThis.mongooseCache = cached;
+
+
+async function connectDB(): Promise<typeof mongoose> {
+  const mongoUri = process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error("MONGODB_URI environment variable .env.local me set nahi hai");
+  }
+
+  if (cached.connection) {
+    return cached.connection;
+  }
+
+  if (!cached.promise) {
+    cached.promise = mongoose.connect(mongoUri, {
       bufferCommands: false,
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 5000,
     });
   }
 
   try {
     cached.connection = await cached.promise;
   } catch (error) {
-    cached.promise = null;   // fail hua to next try me dobara koshish ho
+    cached.promise = null;
     throw error;
   }
 
