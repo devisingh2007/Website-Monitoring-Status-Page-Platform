@@ -1,4 +1,6 @@
+
 import { lookup } from "node:dns/promises";
+import ipaddr from "ipaddr.js";
 /**
 //! lookup use to find ip Address using DNS example 
 //? const result = await lookup("google.com");
@@ -10,36 +12,107 @@ import { lookup } from "node:dns/promises";
 //!}
 
 */
-import ipaddr from "ipaddr.js";
+export interface ValidatedTarget {
+  valid: boolean;
+  message: string;
+  resolvedIp?: string;
+  family?: 4 | 6;
+  normalizedUrl?: string;
+}
 
-export async function validateMonitorTarget(input: string): Promise<{valid:boolean,message:string}> {
+function isPublicUnicastIp(
+  rawIp: string
+): { safe: boolean; family?: 4 | 6 } {
   try {
-    const url = new URL(input);
+    let parsed = ipaddr.parse(rawIp);
 
-    
-    if (url.protocol!=="http:"&&url.protocol!== "https:") {
+    // Handle IPv4-mapped IPv6 addresses
+    if (
+      parsed.kind() === "ipv6" &&
+      (parsed as ipaddr.IPv6).isIPv4MappedAddress()
+    ) {
+      parsed = (parsed as ipaddr.IPv6).toIPv4Address();
+    }
+  //! ipaddr.parse use to create a ip Object to apply all ipaddr.js methods on it
+    //! range() to find which type of this ip address 
+    if (parsed.range() !== "unicast") {
+      return { safe: false };
+    }
+
+    return {
+      safe: true,
+      family: parsed.kind() === "ipv4" ? 4 : 6,
+    };
+  } catch {
+    return { safe: false };
+  }
+}
+
+export async function validateMonitorTarget(
+  input: string
+): Promise<ValidatedTarget> {
+  try {
+    const trimmed = input.trim();
+
+    if (!trimmed || trimmed.length > 2048) {
+      return {
+        valid: false,
+        message: "Invalid or overly long URL",
+      };
+    }
+
+    const url = new URL(trimmed);
+
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
       return {
         valid: false,
         message: "Only HTTP and HTTPS URLs are allowed",
       };
     }
 
-
-    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/, "");
-
-    
-    if (hostname === "localhost" ||hostname.endsWith(".localhost") ||hostname.endsWith(".local") ||hostname.endsWith(".internal")) {
+    // Block embedded credentials
+    if (url.username || url.password) {
       return {
         valid: false,
-        message: "Local and internal hostnames are not allowed"
+        message: "Credentials in URL are not allowed",
       };
     }
 
-  
-    const addresses = ipaddr.isValid(hostname)? [hostname]: (await lookup(hostname, { all: true })).map((record) => record.address);
-//! ipaddr.isValid check ip address and return boolean value
+    // Normalize hostname
+    const hostname = url.hostname
+      .toLowerCase()
+      .replace(/^\[|\]$/g, "")
+      .replace(/\.+$/, "");
+
+    if (!hostname) {
+      return {
+        valid: false,
+        message: "Invalid hostname",
+      };
+    }
+
+    // Block local and internal hostnames
+    if (
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal") ||
+      hostname === "metadata.google.internal"
+    ) {
+      return {
+        valid: false,
+        message: "Local and internal hostnames are not allowed",
+      };
+    }
+
+   //! ipaddr.isValid check ip address and return boolean value
  //! all:true because lookop return a object with ip address like 
-//? TODO IPv4 and IPv6
+    const addresses = ipaddr.isValid(hostname)
+      ? [hostname]
+      : (
+          await lookup(hostname, { all: true })
+        ).map((record) => record.address);
+
     if (addresses.length === 0) {
       return {
         valid: false,
@@ -47,23 +120,32 @@ export async function validateMonitorTarget(input: string): Promise<{valid:boole
       };
     }
 
-    
-    for (const address of addresses) {
-      const parsed = ipaddr.parse(address)
+    let chosenIp: string | undefined;
+    let chosenFamily: 4 | 6 | undefined;
 
-      if (parsed.range() !== "unicast") { //? allowe only public IP addresses
+    // Validate every resolved IP
+    for (const address of addresses) {
+      const check = isPublicUnicastIp(address);
+
+      if (!check.safe) {
         return {
           valid: false,
           message: "Private or reserved IP addresses are not allowed",
         };
       }
+
+      if (!chosenIp) {
+        chosenIp = address;
+        chosenFamily = check.family;
+      }
     }
-    //! ipaddr.parse use to create a ip Object to apply all ipaddr.js methods on it
-    //! range() to find which type of this ip address 
 
     return {
       valid: true,
       message: "Monitor target is valid",
+      resolvedIp: chosenIp,
+      family: chosenFamily,
+      normalizedUrl: url.toString(),
     };
   } catch {
     return {
