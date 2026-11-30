@@ -1,4 +1,11 @@
+
+import http from "node:http";
+import https from "node:https";
 import { validateMonitorTarget } from "./validateUrl";
+
+
+export type HttpMethod = "GET" | "HEAD" | "POST";
+
 
 export interface HealthCheckResult {
   status: "success" | "failure";
@@ -10,74 +17,210 @@ export interface HealthCheckResult {
 interface HealthCheckOptions {
   url: string;
   timeout: number;
+  method?: HttpMethod;
   expectedStatusCodes?: number[];
+  maxRedirects?: number;
 }
+
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+
+
+
+function requestWithPinnedIp(
+  targetUrl: URL,
+  pinnedIp: string,
+  family: 4 | 6,
+  method: HttpMethod,
+  timeout: number
+): Promise<{ statusCode: number; locationHeader?: string }> {
+
+  return new Promise((resolve, reject) => {
+
+ 
+    const isHttps = targetUrl.protocol === "https:";
+    const client = isHttps ? https : http;
+
+  
+    const port = targetUrl.port
+      ? Number(targetUrl.port)
+      : isHttps ? 443 : 80;
+
+    
+    const request = client.request(
+      {
+        host: pinnedIp,
+        port,
+        family,
+        path: targetUrl.pathname + targetUrl.search,
+        method,
+        timeout,
+
+       
+        ...(isHttps ? { servername: targetUrl.hostname } : {}),
+
+        headers: {
+          Host: targetUrl.host,
+          "User-Agent": "ArgusSiteSentinel-Monitor/1.0",
+          Accept: "*/*",
+        },
+      },
+
+      (response) => {
+
+     
+        let receivedBytes = 0;
+
+        response.on("data", (chunk: Buffer) => {
+          receivedBytes += chunk.length;
+
+         
+          if (receivedBytes > MAX_RESPONSE_BYTES) {
+            request.destroy(
+              new Error("Response size limit exceeded (1MB)")
+            );
+          }
+        });
+
+        
+        response.on("end", () => {
+
+          const location = response.headers.location;
+
+          resolve({
+            statusCode: response.statusCode ?? 0,
+            locationHeader: Array.isArray(location)
+              ? location[0]
+              : location,
+          });
+        });
+
+        response.on("error", reject);
+      }
+    );
+
+   
+    request.on("timeout", () => {
+      request.destroy(new Error("REQUEST_TIMEOUT"));
+    });
+
+    request.on("error", reject);
+
+    request.end();
+  });
+}
+
+
 
 export async function performHealthCheck({
   url,
   timeout,
+  method = "GET",
   expectedStatusCodes = [200],
+  maxRedirects = 3,
 }: HealthCheckOptions): Promise<HealthCheckResult> {
+
   const startTime = Date.now();
 
   try {
-    const validation = await validateMonitorTarget(url);
 
-    if (!validation.valid) {
-      return {
-        status: "failure",
-        statusCode: null,
-        responseTime: Date.now() - startTime,
-        errorMessage: validation.message,
-      };
-    }
+    let currentUrl = url;
+    let redirectCount = 0;
 
-    const controller = new AbortController();//! use for cansel request to handel request time
+  
 
-    const timeoutId = setTimeout(() => {
-      controller.abort();  //! if get request  take extra time abort the request
-    }, timeout);
+    while (true) {
 
-    try {
-      const response = await fetch(url, {
-        method: "GET",
-        redirect: "manual",
-        signal: controller.signal,  //! without it contoller.abort() not work
-        cache: "no-store",
-      });
+      
+      const validation = await validateMonitorTarget(currentUrl);
 
-      const responseTime = Date.now() - startTime;
+      if (!validation.valid ||!validation.resolvedIp ||!validation.family) {
+        return {
+          status: "failure",
+          statusCode: null,
+          responseTime: Date.now() - startTime,
+          errorMessage: validation.message,
+        };
+      }
 
-      const isSuccess = expectedStatusCodes.includes(response.status);
+      const parsedUrl = new URL(currentUrl);
+
+    
+      const remainingTime = Math.max(500,timeout - (Date.now() - startTime));
+
+    
+      const response = await requestWithPinnedIp(
+        parsedUrl,
+        validation.resolvedIp,
+        validation.family,
+        method,
+        remainingTime
+      );
+
+      const statusCode = response.statusCode;
+
+     
+
+      const redirectCodes = [301, 302, 303, 307, 308];
+
+      const isRedirect = redirectCodes.includes(statusCode);
+
+     
+      if (isRedirect &&response.locationHeader &&!expectedStatusCodes.includes(statusCode)) {
+
+        // Check redirect limit
+        if (redirectCount >= maxRedirects) {
+          return {
+            status: "failure",
+            statusCode,
+            responseTime: Date.now() - startTime,
+            errorMessage: "Too many redirects",
+          };
+        }
+
+        // Generate new URL from Location header
+        currentUrl = new URL(
+          response.locationHeader,
+          parsedUrl
+        ).toString();
+
+        redirectCount++;
+
+       
+        continue;
+      }
+
+    
+
+      const isSuccess = expectedStatusCodes.includes(statusCode);
 
       return {
         status: isSuccess ? "success" : "failure",
-        statusCode: response.status,
-        responseTime,
+        statusCode,
+        responseTime: Date.now() - startTime,
         errorMessage: isSuccess
           ? null
-          : `Unexpected HTTP status: ${response.status}`,
+          : `Unexpected HTTP status: ${statusCode}`,
       };
-    } finally {
-      clearTimeout(timeoutId);
     }
+
   } catch (error) {
-     let errorMessage: string;
+
+
+    let errorMessage = "Unknown health check error";
 
     if (error instanceof Error) {
-      if (error.name === "AbortError") {
-        errorMessage = "Request timed out";
-      } else {
-        errorMessage = error.message;
-      }
-    } else {
-      errorMessage = "Unknown health check error";
+      errorMessage =
+        error.message === "REQUEST_TIMEOUT"
+          ? "Request timed out"
+          : error.message;
     }
+
     return {
       status: "failure",
       statusCode: null,
       responseTime: Date.now() - startTime,
-      errorMessage
+      errorMessage,
     };
   }
 }
