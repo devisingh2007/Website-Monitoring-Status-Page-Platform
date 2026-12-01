@@ -13,6 +13,7 @@ export default function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
 
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -20,10 +21,13 @@ export default function DashboardLayout({
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         <Suspense fallback={
-            <div className="h-dvh w-[280px] bg-white" />
+            <div className="h-dvh w-70 bg-white" />
           }
         >
-          <Sidebar />
+          <Sidebar
+            collapsed={desktopSidebarCollapsed}
+            onToggle={() => setDesktopSidebarCollapsed((collapsed) => !collapsed)}
+          />
         </Suspense>
       </div>
 
@@ -40,7 +44,7 @@ export default function DashboardLayout({
           />
 
           {/* Sidebar */}
-          <div className="relative h-full w-64 max-w-[85vw] shadow-xl">
+          <div className="relative h-full w-[min(280px,85vw)] max-w-[85vw] shadow-xl">
 
             <button
               type="button"
@@ -64,7 +68,7 @@ export default function DashboardLayout({
       )}
 
       {/* Main Content */}
-      <div className="min-h-dvh min-w-0 lg:ml-[280px]">
+      <div className={`min-h-dvh min-w-0 transition-[margin] duration-200 ${desktopSidebarCollapsed ? "lg:ml-20" : "lg:ml-70"}`}>
 
         {/* Navbar */}
         <Suspense
