@@ -2,12 +2,13 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Pencil,
+  X,
   RefreshCw,
-  ShieldAlert,
   Clock3,
   CheckCircle2,
   AlertTriangle,
@@ -81,7 +82,6 @@ function formatDate(date: string) {
 
 function IncidentDetailsContent() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const incidentId = params.id;
 
   const [incident, setIncident] = useState<Incident | null>(null);
@@ -94,38 +94,51 @@ function IncidentDetailsContent() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  const fetchIncidentData = useCallback(async () => {
-    try {
-      setError("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editSeverity, setEditSeverity] =
+    useState<IncidentSeverity>("minor");
 
-      const [incidentResponse, historyResponse] = await Promise.all([
+  const [editLoading, setEditLoading] = useState(false);
+
+  const getIncidentData = useCallback(async () => {
+    const [incidentResponse, historyResponse] = await Promise.all([
         fetch(`/api/incidents/${incidentId}`, {
           cache: "no-store",
         }),
         fetch(`/api/incidents/${incidentId}/history`, {
           cache: "no-store",
         }),
-      ]);
+    ]);
 
-      const incidentResult = await incidentResponse.json();
-      const historyResult = await historyResponse.json();
+    const incidentResult = await incidentResponse.json();
+    const historyResult = await historyResponse.json();
 
-      if (!incidentResponse.ok || !incidentResult.success) {
-        throw new Error(
-          incidentResult.message || "Failed to fetch incident"
-        );
-      }
+    if (!incidentResponse.ok || !incidentResult.success) {
+      throw new Error(incidentResult.message || "Failed to fetch incident");
+    }
 
-      if (!historyResponse.ok || !historyResult.success) {
-        throw new Error(
-          historyResult.message || "Failed to fetch incident history"
-        );
-      }
+    if (!historyResponse.ok || !historyResult.success) {
+      throw new Error(
+        historyResult.message || "Failed to fetch incident history"
+      );
+    }
 
-      setIncident(incidentResult.data);
-      setSelectedStatus(incidentResult.data.status);
-      setHistory(historyResult.data ?? []);
+    return {
+      incident: incidentResult.data as Incident,
+      history: (historyResult.data ?? []) as IncidentHistory[],
+    };
+  }, [incidentId]);
+
+  const fetchIncidentData = useCallback(async () => {
+    try {
+      const data = await getIncidentData();
+      setError("");
+      setIncident(data.incident);
+      setSelectedStatus(data.incident.status);
+      setHistory(data.history);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong"
@@ -134,11 +147,33 @@ function IncidentDetailsContent() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [incidentId]);
+  }, [getIncidentData]);
 
   useEffect(() => {
-    void fetchIncidentData();
-  }, [fetchIncidentData]);
+    let isCurrent = true;
+
+    getIncidentData()
+      .then((data) => {
+        if (!isCurrent) return;
+        setError("");
+        setIncident(data.incident);
+        setSelectedStatus(data.incident.status);
+        setHistory(data.history);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent) return;
+        setError(
+          err instanceof Error ? err.message : "Something went wrong"
+        );
+      })
+      .finally(() => {
+        if (isCurrent) setLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [getIncidentData]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -178,6 +213,60 @@ function IncidentDetailsContent() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleOpenEditModal = () => {
+    if (!incident) return;
+
+    setEditTitle(incident.title);
+    setEditDescription(incident.description);
+    setEditSeverity(incident.severity);
+
+    setError("");
+    setSuccessMessage("");
+
+    setIsEditModalOpen(true);
+  };
+
+  const handleEditIncident = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!incident) return;
+
+    try {
+      setEditLoading(true);
+      setError("");
+      setSuccessMessage("");
+
+      const response = await fetch(`/api/incidents/${incidentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          description: editDescription.trim(),
+          severity: editSeverity,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to update incident");
+      }
+
+      setIsEditModalOpen(false);
+      setSuccessMessage("Incident details updated successfully.");
+      await fetchIncidentData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update incident"
+      );
+    } finally {
+      setEditLoading(false);
     }
   };
 
@@ -246,16 +335,25 @@ function IncidentDetailsContent() {
           </p>
         </div>
 
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleOpenEditModal}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
+          >
+            <Pencil className="h-4 w-4" />
+            Edit Incident
+          </button>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Messages */}
@@ -354,7 +452,7 @@ function IncidentDetailsContent() {
                 {history.map((item, index) => (
                   <div key={item._id} className="relative flex gap-4">
                     {index !== history.length - 1 && (
-                      <div className="absolute left-[11px] top-7 h-full w-px bg-slate-200" />
+                      <div className="absolute left-3 top-7 h-full w-px bg-slate-200" />
                     )}
 
                     <div className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
@@ -518,6 +616,143 @@ function IncidentDetailsContent() {
           )}
         </div>
       </div>
+
+      {isEditModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !editLoading) {
+              setIsEditModalOpen(false);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-incident-title"
+            className="w-full max-w-xl rounded-lg bg-white p-5 shadow-xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="edit-incident-title"
+                  className="text-lg font-semibold text-slate-900"
+                >
+                  Edit incident
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Update the incident details.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                disabled={editLoading}
+                aria-label="Close edit incident dialog"
+                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              >
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleEditIncident} className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="edit-incident-title-input"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Title
+                </label>
+                <input
+                  id="edit-incident-title-input"
+                  value={editTitle}
+                  onChange={(event) => setEditTitle(event.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={150}
+                  className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-incident-description"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="edit-incident-description"
+                  value={editDescription}
+                  onChange={(event) => setEditDescription(event.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={1000}
+                  rows={5}
+                  className="mt-1.5 w-full resize-y rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-incident-severity"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Severity
+                </label>
+                <select
+                  id="edit-incident-severity"
+                  value={editSeverity}
+                  onChange={(event) =>
+                    setEditSeverity(event.target.value as IncidentSeverity)
+                  }
+                  className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm capitalize text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                >
+                  {(["minor", "major", "critical"] as const).map(
+                    (severity) => (
+                      <option key={severity} value={severity}>
+                        {severity}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  disabled={editLoading}
+                  className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editLoading}
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {editLoading ? (
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  {editLoading ? "Saving..." : "Save changes"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
