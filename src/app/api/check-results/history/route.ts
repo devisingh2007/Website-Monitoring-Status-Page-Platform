@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { CheckResult, Monitor } from "@/models";
-import type { CheckResultLook } from "@/models/CheckResult";
 
 type CheckStatus = "success" | "failure";
 type TimeRange = "24h" | "7d" | "30d" | "all";
@@ -58,7 +57,11 @@ export async function GET(request: Request) {
       );
     }
 
-    const filter: mongoose.FilterQuery<CheckResultLook> = {};
+    const filter: {
+      monitorId?: mongoose.Types.ObjectId;
+      status?: CheckStatus;
+      checkedAt?: { $gte: Date };
+    } = {};
     if (monitorId) filter.monitorId = new mongoose.Types.ObjectId(monitorId);
     if (status) filter.status = status as CheckStatus;
     if (range !== "all") {
