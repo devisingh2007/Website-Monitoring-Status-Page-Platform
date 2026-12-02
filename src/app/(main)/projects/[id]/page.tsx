@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -35,6 +34,20 @@ interface ProjectStats {
 }
 
 export default function ProjectDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-64 items-center justify-center text-slate-500">
+          Loading project details...
+        </div>
+      }
+    >
+      <ProjectDetailsContent />
+    </Suspense>
+  );
+}
+
+function ProjectDetailsContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
 

@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Save } from "lucide-react";
@@ -15,6 +14,20 @@ interface Project {
 }
 
 export default function EditProjectPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-64 items-center justify-center text-slate-500">
+          Loading project...
+        </div>
+      }
+    >
+      <EditProjectContent />
+    </Suspense>
+  );
+}
+
+function EditProjectContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const projectId = params.id;
