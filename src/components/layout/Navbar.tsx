@@ -14,6 +14,10 @@ interface NavbarProps {
 
 const pageTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/analytics": "Analytics Overview",
+  "/analytics/uptime": "Uptime Reports",
+  "/analytics/response-time": "Response Time Analytics",
+  "/analytics/availability": "Availability History",
   "/projects": "Projects",
   "/monitors": "Monitors",
   "/incidents": "Incidents",
@@ -26,7 +30,15 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
   const pageTitle =
     pageTitles[pathname] ||
-    (pathname.startsWith("/monitors/") ? "Monitor Details" : "Overview");
+    (pathname.startsWith("/monitors/")
+      ? "Monitor Details"
+      : pathname.startsWith("/projects/")
+        ? "Project Details"
+        : pathname.startsWith("/incidents/")
+          ? "Incident Details"
+          : pathname.startsWith("/analytics/")
+            ? "Analytics"
+            : "Overview");
 
   return (
     <header className="sticky top-0 z-30 flex h-[70px] w-full items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">

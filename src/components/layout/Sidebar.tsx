@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
+  BarChart3,
   FolderKanban,
   Monitor,
   AlertTriangle,
@@ -21,6 +22,7 @@ const navigation = [
     title: "OVERVIEW",
     items: [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { name: "Analytics", href: "/analytics", icon: BarChart3 },
     ],
   },
   {
