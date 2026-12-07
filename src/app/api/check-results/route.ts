@@ -1,8 +1,8 @@
 import {NextResponse} from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
-import {CheckResult} from "@/models";
-import {Monitor} from "@/models";
+import {CheckResult, Monitor} from "@/models";
+import { verifyCronHeaderSecret } from "@/lib/monitoring/cron-auth";
 export async function GET(request: Request) {
   try {
     await connectDB();
@@ -72,9 +72,7 @@ export async function POST(request: Request) {
     await connectDB();
 
 
-    const secret = request.headers.get("x-cron-secret");
-
-    if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
+    if (!verifyCronHeaderSecret(request)) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
