@@ -85,6 +85,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 export async function DELETE(request: Request,{ params }: RouteContext) {
   try {
+    await connectDB();
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
