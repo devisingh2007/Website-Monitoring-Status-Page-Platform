@@ -5,43 +5,44 @@ import {
   MonitorCheckError,
   runMonitorCheck,
 } from "@/lib/monitoring/run-monitor-check";
-import {
-  acquireCronLock,
-  releaseCronLock,
-  renewCronLock,
-} from "@/lib/monitoring/cron-lock";
+import { acquireCronLock, releaseCronLock } from "@/lib/monitoring/cron-lock";
 import { verifyCronHeaderSecret } from "@/lib/monitoring/cron-auth";
 
-export const maxDuration = 60;
+export const maxDuration = 30;
 
 const BATCH_LIMIT = 40;
 const CONCURRENCY_LIMIT = 8;
-// Leave headroom under cron-job.org's 30s HTTP timeout so the job is not marked failed
-const SOFT_TIME_BUDGET_MS = 20_000;
+// Leave safe headroom below cron-job.org's 30s HTTP timeout
+const SOFT_TIME_BUDGET_MS = 18_000;
+const HARD_CHECK_DEADLINE_MS = 22_000;
+// Small leeway avoids skipping monitors on the next cron tick due to seconds of jitter
+const DUE_LEEWAY_MS = 15_000;
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+};
+
+function jsonNoStore(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
 
 async function handleCronMonitorCheck(request: Request) {
   let ownerToken: string | null = null;
-  let heartbeat: ReturnType<typeof setInterval> | null = null;
-  let lockLost = false;
-  let heartbeatInProgress = false;
   const executionStartedAt = Date.now();
 
   try {
     if (!process.env.CRON_SECRET) {
-      return NextResponse.json(
+      return jsonNoStore(
         {
           success: false,
           message: "Cron secret is not configured",
         },
-        { status: 500 },
+        500,
       );
     }
 
     if (!verifyCronHeaderSecret(request)) {
-      return NextResponse.json(
-        { success: false, message: "Unauthorized" },
-        { status: 401 },
-      );
+      return jsonNoStore({ success: false, message: "Unauthorized" }, 401);
     }
 
     await connectDB();
@@ -49,45 +50,21 @@ async function handleCronMonitorCheck(request: Request) {
     ownerToken = await acquireCronLock();
 
     if (!ownerToken) {
-      return NextResponse.json(
-        {
-          success: true,
-          message: "Monitoring is already running. Execution skipped.",
-          skipped: true,
-          durationMs: Date.now() - executionStartedAt,
-        },
-        { status: 200 },
-      );
+      return jsonNoStore({
+        success: true,
+        message: "Monitoring is already running. Execution skipped.",
+        skipped: true,
+        durationMs: Date.now() - executionStartedAt,
+      });
     }
 
-    heartbeat = setInterval(async () => {
-      if (heartbeatInProgress || lockLost || !ownerToken) {
-        return;
-      }
-
-      heartbeatInProgress = true;
-
-      try {
-        const renewed = await renewCronLock(ownerToken);
-
-        if (!renewed) {
-          lockLost = true;
-          console.error("Cron lock lost. Stopping monitoring execution.");
-        }
-      } catch (error) {
-        lockLost = true;
-        console.error("Cron lock renewal failed:", error);
-      } finally {
-        heartbeatInProgress = false;
-      }
-    }, 30_000);
-
     const now = new Date();
+    const dueCutoff = new Date(now.getTime() + DUE_LEEWAY_MS);
 
     const monitors = await Monitor.find({
       enabled: true,
       $and: [
-        { $or: [{ nextCheckAt: { $lte: now } }, { nextCheckAt: null }] },
+        { $or: [{ nextCheckAt: { $lte: dueCutoff } }, { nextCheckAt: null }] },
         { $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
       ],
     })
@@ -97,45 +74,56 @@ async function handleCronMonitorCheck(request: Request) {
       .lean();
 
     const results: Array<{
-      monitorId: unknown;
+      monitorId: string;
       success: boolean;
       skipped?: boolean;
-      incidentManagementSuccess?: boolean;
+      monitorStatus?: string;
+      statusCode?: number | null;
+      responseTime?: number | null;
+      incidentAction?: string | null;
       incidentError?: string | null;
-      data?: Awaited<ReturnType<typeof runMonitorCheck>>;
       error?: string;
     }> = [];
 
     let stoppedForTimeBudget = false;
+    const cronScheduleAnchor = new Date(executionStartedAt);
 
-    // Execute due checks in bounded parallel batches to stay under external cron timeout
+    // Execute due checks in bounded parallel batches within cron-job.org's timeout window
     for (let i = 0; i < monitors.length; i += CONCURRENCY_LIMIT) {
-      if (lockLost) {
-        console.error("Cron execution stopped because lock was lost.");
-        break;
-      }
-
-      if (i > 0 && Date.now() - executionStartedAt >= SOFT_TIME_BUDGET_MS) {
+      const elapsedMs = Date.now() - executionStartedAt;
+      if (elapsedMs >= SOFT_TIME_BUDGET_MS) {
         stoppedForTimeBudget = true;
         break;
       }
 
+      const remainingBudgetMs = HARD_CHECK_DEADLINE_MS - elapsedMs;
+      const timeoutOverrideMs = Math.max(3000, remainingBudgetMs);
+
       const batch = monitors.slice(i, i + CONCURRENCY_LIMIT);
       const settled = await Promise.allSettled(
-        batch.map((monitor) => runMonitorCheck(monitor._id.toString())),
+        batch.map((monitor) =>
+          runMonitorCheck(monitor._id.toString(), {
+            timeoutOverrideMs,
+            startedAt: cronScheduleAnchor,
+          }),
+        ),
       );
 
       for (let j = 0; j < settled.length; j++) {
         const outcome = settled[j];
         const monitor = batch[j];
+        const monitorId = monitor._id.toString();
 
         if (outcome.status === "fulfilled") {
+          const val = outcome.value;
           results.push({
-            monitorId: monitor._id,
+            monitorId,
             success: true,
-            incidentManagementSuccess: !outcome.value.incidentError,
-            incidentError: outcome.value.incidentError,
-            data: outcome.value,
+            monitorStatus: val.monitorStatus,
+            statusCode: val.checkResult.statusCode ?? null,
+            responseTime: val.checkResult.responseTime ?? null,
+            incidentAction: val.incidentResult?.action ?? null,
+            incidentError: val.incidentError,
           });
         } else {
           const reason = outcome.reason;
@@ -147,14 +135,16 @@ async function handleCronMonitorCheck(request: Request) {
               { _id: monitor._id, enabled: true },
               {
                 $set: {
-                  nextCheckAt: new Date(Date.now() + monitor.interval * 1000),
+                  nextCheckAt: new Date(
+                    cronScheduleAnchor.getTime() + monitor.interval * 1000,
+                  ),
                 },
               },
             );
           }
 
           results.push({
-            monitorId: monitor._id,
+            monitorId,
             success: false,
             skipped: isLockConflict,
             error:
@@ -164,36 +154,33 @@ async function handleCronMonitorCheck(request: Request) {
       }
     }
 
-    return NextResponse.json({
+    return jsonNoStore({
       success: true,
       message: stoppedForTimeBudget
         ? "Scheduled monitoring completed within time budget (remaining monitors deferred)"
         : "Scheduled monitoring completed",
       partial: stoppedForTimeBudget,
       total: monitors.length,
+      processed: results.length,
       successful: results.filter((item) => item.success).length,
       failed: results.filter((item) => !item.success).length,
       durationMs: Date.now() - executionStartedAt,
       incidentManagementFailed: results.filter(
-        (item) => item.success && !item.incidentManagementSuccess,
+        (item) => item.success && Boolean(item.incidentError),
       ).length,
       results,
     });
   } catch (error) {
     console.error("Cron Monitoring Error:", error);
 
-    return NextResponse.json(
+    return jsonNoStore(
       {
         success: false,
         message: "Scheduled monitoring failed",
       },
-      { status: 500 },
+      500,
     );
   } finally {
-    if (heartbeat) {
-      clearInterval(heartbeat);
-    }
-
     if (ownerToken) {
       try {
         await releaseCronLock(ownerToken);

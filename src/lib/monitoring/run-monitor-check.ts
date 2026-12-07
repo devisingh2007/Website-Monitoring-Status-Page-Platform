@@ -17,7 +17,15 @@ export class MonitorCheckError extends Error {
   }
 }
 
-export async function runMonitorCheck(monitorId: string) {
+export interface RunMonitorCheckOptions {
+  timeoutOverrideMs?: number;
+  startedAt?: Date;
+}
+
+export async function runMonitorCheck(
+  monitorId: string,
+  options?: RunMonitorCheckOptions,
+) {
   await connectDB();
 
   if (!mongoose.Types.ObjectId.isValid(monitorId)) {
@@ -56,10 +64,15 @@ export async function runMonitorCheck(monitorId: string) {
     throw new MonitorCheckError("Monitor check is already in progress", 409);
   }
 
+  const effectiveTimeout =
+    typeof options?.timeoutOverrideMs === "number"
+      ? Math.max(1000, Math.min(monitor.timeout, options.timeoutOverrideMs))
+      : monitor.timeout;
+
   // Extend lock if configured timeout is larger than minimum lock window
   const desiredLockMs = Math.max(
     MIN_MONITOR_LOCK_MS,
-    monitor.timeout + MONITOR_LOCK_BUFFER_MS,
+    effectiveTimeout + MONITOR_LOCK_BUFFER_MS,
   );
   let activeLockExpiry = lockExpiry;
   if (desiredLockMs > MIN_MONITOR_LOCK_MS) {
@@ -73,9 +86,11 @@ export async function runMonitorCheck(monitorId: string) {
   try {
     const result = await performHealthCheck({
       url: monitor.url,
-      timeout: monitor.timeout,
+      timeout: effectiveTimeout,
       expectedStatusCodes: monitor.expectedStatusCodes,
     });
+
+    const checkedAt = new Date();
 
     const checkResult = await CheckResult.create({
       monitorId: monitor._id,
@@ -83,6 +98,7 @@ export async function runMonitorCheck(monitorId: string) {
       statusCode: result.statusCode,
       responseTime: result.responseTime,
       errorMessage: result.errorMessage ?? undefined,
+      checkedAt,
     });
 
     const nextFailureCount =
@@ -95,8 +111,11 @@ export async function runMonitorCheck(monitorId: string) {
           ? "down"
           : monitor.status;
 
-    const checkedAt = new Date();
-    const nextCheckAt = new Date(checkedAt.getTime() + monitor.interval * 1000);
+    // Anchor nextCheckAt to check/cron start time so request duration does not drift intervals
+    const scheduleAnchor = options?.startedAt ?? now;
+    const nextCheckAt = new Date(
+      scheduleAnchor.getTime() + monitor.interval * 1000,
+    );
 
     const updatedMonitor = await Monitor.findOneAndUpdate(
       { _id: monitor._id, enabled: true },
@@ -112,7 +131,17 @@ export async function runMonitorCheck(monitorId: string) {
       { new: true },
     );
 
-    const effectiveStatus = updatedMonitor?.status ?? nextStatus;
+    // If monitor was paused or deleted while check was in flight, skip incident changes
+    if (!updatedMonitor) {
+      return {
+        monitorId: monitor._id,
+        checkResult,
+        monitorStatus: "paused" as const,
+        failureCount: nextFailureCount,
+        incidentResult: null,
+        incidentError: null,
+      };
+    }
 
     let incidentResult = null;
     let incidentError: string | null = null;
@@ -120,7 +149,7 @@ export async function runMonitorCheck(monitorId: string) {
     try {
       incidentResult = await manageMonitorIncident({
         monitorId: monitor._id.toString(),
-        monitorStatus: effectiveStatus,
+        monitorStatus: updatedMonitor.status,
         errorMessage: result.errorMessage,
       });
     } catch (error) {
@@ -136,7 +165,7 @@ export async function runMonitorCheck(monitorId: string) {
     return {
       monitorId: monitor._id,
       checkResult,
-      monitorStatus: effectiveStatus,
+      monitorStatus: updatedMonitor.status,
       failureCount: nextFailureCount,
       incidentResult,
       incidentError,

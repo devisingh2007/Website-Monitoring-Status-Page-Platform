@@ -15,28 +15,25 @@ export function safeCompareSecrets(
   return timingSafeEqual(sha256Digest(candidate), sha256Digest(expected));
 }
 
-export function verifyBearerCronAuth(authorizationHeader: string | null): boolean {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || !authorizationHeader) {
-    return false;
-  }
-
-  return safeCompareSecrets(authorizationHeader, `Bearer ${cronSecret}`);
+function extractBearerToken(authorizationHeader: string | null): string | null {
+  if (!authorizationHeader) return null;
+  const match = authorizationHeader.trim().match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : null;
 }
 
 export function verifyCronHeaderSecret(request: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET;
+  const cronSecret = process.env.CRON_SECRET?.trim();
   if (!cronSecret) {
     return false;
   }
 
-  const headerSecret = request.headers.get("x-cron-secret");
+  const headerSecret = request.headers.get("x-cron-secret")?.trim();
   if (headerSecret && safeCompareSecrets(headerSecret, cronSecret)) {
     return true;
   }
 
-  const authorization = request.headers.get("authorization");
-  if (authorization && safeCompareSecrets(authorization, `Bearer ${cronSecret}`)) {
+  const bearerToken = extractBearerToken(request.headers.get("authorization"));
+  if (bearerToken && safeCompareSecrets(bearerToken, cronSecret)) {
     return true;
   }
 
