@@ -20,6 +20,7 @@ export interface Incident {
   description: string;
   severity: IncidentSeverity;
   status: IncidentStatus;
+  isManual?: boolean;
   startedAt: string;
   resolvedAt: string | null;
   monitorId: IncidentMonitor | null;
