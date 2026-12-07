@@ -2,11 +2,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
+import { consumeRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import {
-  getSessionCookieOptions,
-  signSessionToken,
-} from "@/lib/auth/session";
+  createAuthSessionResponse,
+  createRateLimitResponse,
+  emailFieldSchema,
+  isDuplicateKeyError,
+  parseJsonRequest,
+} from "@/lib/auth/route-helpers";
 import { User } from "@/models";
+
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
 const registerSchema = z.object({
   name: z
@@ -14,43 +20,21 @@ const registerSchema = z.object({
     .trim()
     .min(2, "Name must be at least 2 characters")
     .max(80, "Name cannot exceed 80 characters"),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(254, "Email cannot exceed 254 characters")
-    .refine(
-      (value) => z.email().safeParse(value).success,
-      "Please enter a valid email address",
-    ),
+  email: emailFieldSchema,
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
     .max(128, "Password cannot exceed 128 characters"),
 });
 
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === 11000
-  );
-}
-
 export async function POST(request: Request) {
   try {
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { success: false, message: "Invalid JSON request body" },
-        { status: 400 },
-      );
+    const bodyResult = await parseJsonRequest(request);
+    if (!bodyResult.ok) {
+      return bodyResult.response;
     }
 
-    const parsed = registerSchema.safeParse(body);
+    const parsed = registerSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         {
@@ -62,6 +46,17 @@ export async function POST(request: Request) {
     }
 
     const { name, email, password } = parsed.data;
+    const clientIp = getClientIp(request);
+
+    const ipRateLimit = await consumeRateLimit({
+      scope: "register-ip",
+      identifier: clientIp,
+      limit: 5,
+      windowMs: FIFTEEN_MINUTES_MS,
+    });
+    if (!ipRateLimit.allowed) {
+      return createRateLimitResponse(ipRateLimit.retryAfterSeconds);
+    }
 
     await connectDB();
 
@@ -85,41 +80,15 @@ export async function POST(request: Request) {
       passwordHash,
       role: "client",
       isActive: true,
+      tokenVersion: 0,
       lastLoginAt: new Date(),
     });
 
-    const token = await signSessionToken({
-      id: user._id.toString(),
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      tokenVersion: user.tokenVersion ?? 0,
+    return createAuthSessionResponse({
+      user,
+      message: "Account created successfully",
+      status: 201,
     });
-
-    const response = NextResponse.json(
-      {
-        success: true,
-        message: "Account created successfully",
-        data: {
-          id: user._id.toString(),
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isActive: user.isActive,
-        },
-      },
-      {
-        status: 201,
-        headers: { "Cache-Control": "no-store, max-age=0" },
-      },
-    );
-
-    response.cookies.set({
-      ...getSessionCookieOptions(),
-      value: token,
-    });
-
-    return response;
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       return NextResponse.json(

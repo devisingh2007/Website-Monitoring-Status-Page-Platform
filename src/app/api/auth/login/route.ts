@@ -2,22 +2,20 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
+import { consumeRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import {
-  getSessionCookieOptions,
-  signSessionToken,
-} from "@/lib/auth/session";
+  createAuthSessionResponse,
+  createRateLimitResponse,
+  emailFieldSchema,
+  parseJsonRequest,
+} from "@/lib/auth/route-helpers";
 import { User } from "@/models";
 
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+const DUMMY_PASSWORD_HASH = `scrypt$${"0".repeat(32)}$${"0".repeat(128)}`;
+
 const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(254, "Email cannot exceed 254 characters")
-    .refine(
-      (value) => z.email().safeParse(value).success,
-      "Please enter a valid email address",
-    ),
+  email: emailFieldSchema,
   password: z
     .string()
     .min(1, "Password is required")
@@ -26,17 +24,12 @@ const loginSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { success: false, message: "Invalid JSON request body" },
-        { status: 400 },
-      );
+    const bodyResult = await parseJsonRequest(request);
+    if (!bodyResult.ok) {
+      return bodyResult.response;
     }
 
-    const parsed = loginSchema.safeParse(body);
+    const parsed = loginSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         {
@@ -48,19 +41,37 @@ export async function POST(request: Request) {
     }
 
     const { email, password } = parsed.data;
+    const clientIp = getClientIp(request);
+
+    const ipRateLimit = await consumeRateLimit({
+      scope: "login-ip",
+      identifier: clientIp,
+      limit: 25,
+      windowMs: FIFTEEN_MINUTES_MS,
+    });
+    if (!ipRateLimit.allowed) {
+      return createRateLimitResponse(ipRateLimit.retryAfterSeconds);
+    }
+
+    const accountRateLimit = await consumeRateLimit({
+      scope: "login-account",
+      identifier: `${clientIp}:${email}`,
+      limit: 8,
+      windowMs: FIFTEEN_MINUTES_MS,
+    });
+    if (!accountRateLimit.allowed) {
+      return createRateLimitResponse(accountRateLimit.retryAfterSeconds);
+    }
 
     await connectDB();
 
     const user = await User.findOne({ email }).select("+passwordHash");
-    if (!user) {
-      return NextResponse.json(
-        { success: false, message: "Invalid email or password" },
-        { status: 401 },
-      );
-    }
+    const isPasswordValid = await verifyPassword(
+      password,
+      user ? user.passwordHash : DUMMY_PASSWORD_HASH,
+    );
 
-    const isPasswordValid = await verifyPassword(password, user.passwordHash);
-    if (!isPasswordValid) {
+    if (!user || !isPasswordValid) {
       return NextResponse.json(
         { success: false, message: "Invalid email or password" },
         { status: 401 },
@@ -82,38 +93,11 @@ export async function POST(request: Request) {
       { $set: { lastLoginAt: new Date() } },
     );
 
-    const token = await signSessionToken({
-      id: user._id.toString(),
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      tokenVersion: user.tokenVersion ?? 0,
+    return createAuthSessionResponse({
+      user,
+      message: "Logged in successfully",
+      status: 200,
     });
-
-    const response = NextResponse.json(
-      {
-        success: true,
-        message: "Logged in successfully",
-        data: {
-          id: user._id.toString(),
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isActive: user.isActive,
-        },
-      },
-      {
-        status: 200,
-        headers: { "Cache-Control": "no-store, max-age=0" },
-      },
-    );
-
-    response.cookies.set({
-      ...getSessionCookieOptions(),
-      value: token,
-    });
-
-    return response;
   } catch (error) {
     console.error("POST /api/auth/login Error:", error);
 
