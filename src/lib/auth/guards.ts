@@ -29,10 +29,14 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
   await connectDB();
 
   const user = await User.findById(payload.sub)
-    .select("name email role isActive")
+    .select("name email role isActive tokenVersion")
     .lean();
 
-  if (!user || !user.isActive) {
+  if (
+    !user ||
+    !user.isActive ||
+    (user.tokenVersion ?? 0) !== payload.tokenVersion
+  ) {
     return null;
   }
 

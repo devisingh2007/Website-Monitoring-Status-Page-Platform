@@ -4,6 +4,8 @@ export const AUTH_COOKIE_NAME = "argus_auth_token";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 const MIN_SECRET_LENGTH = 32;
+const MAX_TOKEN_LENGTH = 4096;
+const BASE64URL_REGEX = /^[A-Za-z0-9_-]+$/;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -12,6 +14,7 @@ export interface SessionUserInput {
   email: string;
   name: string;
   role: UserRole;
+  tokenVersion: number;
 }
 
 export interface SessionPayload {
@@ -19,6 +22,7 @@ export interface SessionPayload {
   email: string;
   name: string;
   role: UserRole;
+  tokenVersion: number;
   iat: number;
   exp: number;
 }
@@ -51,6 +55,10 @@ function encodeBase64Url(bytes: Uint8Array): string {
 }
 
 function decodeBase64Url(value: string): Uint8Array | null {
+  if (!value || !BASE64URL_REGEX.test(value)) {
+    return null;
+  }
+
   try {
     const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
     const paddingLength = (4 - (normalized.length % 4)) % 4;
@@ -86,7 +94,7 @@ function parseSessionPayload(raw: unknown): SessionPayload | null {
   }
 
   const candidate = raw as Record<string, unknown>;
-  const { sub, email, name, role, iat, exp } = candidate;
+  const { sub, email, name, role, tokenVersion, iat, exp } = candidate;
 
   if (
     typeof sub !== "string" ||
@@ -96,6 +104,9 @@ function parseSessionPayload(raw: unknown): SessionPayload | null {
     typeof name !== "string" ||
     !name ||
     !isValidRole(role) ||
+    typeof tokenVersion !== "number" ||
+    !Number.isInteger(tokenVersion) ||
+    tokenVersion < 0 ||
     typeof iat !== "number" ||
     !Number.isFinite(iat) ||
     typeof exp !== "number" ||
@@ -104,7 +115,7 @@ function parseSessionPayload(raw: unknown): SessionPayload | null {
     return null;
   }
 
-  return { sub, email, name, role, iat, exp };
+  return { sub, email, name, role, tokenVersion, iat, exp };
 }
 
 export async function signSessionToken(
@@ -120,6 +131,7 @@ export async function signSessionToken(
     email: user.email,
     name: user.name,
     role: user.role,
+    tokenVersion: user.tokenVersion,
     iat: nowSeconds,
     exp: nowSeconds + ttlSeconds,
   };
@@ -145,7 +157,7 @@ export async function signSessionToken(
 export async function verifySessionToken(
   token: string | null | undefined,
 ): Promise<SessionPayload | null> {
-  if (!token) {
+  if (!token || token.length > MAX_TOKEN_LENGTH) {
     return null;
   }
 

@@ -8,6 +8,7 @@ export interface UserLook {
   passwordHash: string;
   role: UserRole;
   isActive: boolean;
+  tokenVersion: number;
   lastLoginAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +48,15 @@ const UserSchema = new Schema<UserLook>(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: [0, "Token version cannot be negative"],
+      validate: {
+        validator: Number.isInteger,
+        message: "Token version must be an integer",
+      },
     },
     lastLoginAt: {
       type: Date,

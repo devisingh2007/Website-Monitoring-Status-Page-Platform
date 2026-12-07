@@ -3,10 +3,13 @@ import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 const HASH_PREFIX = "scrypt";
 const SALT_BYTES = 16;
 const KEY_LENGTH = 64;
+const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const;
+const HEX_SALT_REGEX = /^[0-9a-f]{32}$/i;
+const HEX_HASH_REGEX = /^[0-9a-f]{128}$/i;
 
 function deriveKey(password: string, salt: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    scrypt(password, salt, KEY_LENGTH, (error, derivedKey) => {
+    scrypt(password, salt, KEY_LENGTH, SCRYPT_OPTIONS, (error, derivedKey) => {
       if (error) {
         reject(error);
         return;
@@ -41,7 +44,11 @@ export async function verifyPassword(
   }
 
   const [prefix, salt, hashHex] = parts;
-  if (prefix !== HASH_PREFIX || !salt || !hashHex) {
+  if (
+    prefix !== HASH_PREFIX ||
+    !HEX_SALT_REGEX.test(salt) ||
+    !HEX_HASH_REGEX.test(hashHex)
+  ) {
     return false;
   }
 
