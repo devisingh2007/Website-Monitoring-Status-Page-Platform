@@ -1,13 +1,27 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { z } from "zod";
 import connectDB from "@/lib/db";
 import { Incident, IncidentHistory } from "@/models";
+import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-export async function GET(_request: Request,{ params }: RouteContext) {
+const addUpdateSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(3, "Update message must be at least 3 characters")
+    .max(1000, "Update message cannot exceed 1000 characters"),
+  status: z
+    .enum(["investigating", "identified", "monitoring", "resolved"])
+    .nullable()
+    .optional(),
+});
+
+export async function GET(_request: Request, { params }: RouteContext) {
   try {
     await connectDB();
 
@@ -16,7 +30,7 @@ export async function GET(_request: Request,{ params }: RouteContext) {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { success: false, message: "Invalid incident ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -25,7 +39,7 @@ export async function GET(_request: Request,{ params }: RouteContext) {
     if (!incident) {
       return NextResponse.json(
         { success: false, message: "Incident not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -41,9 +55,8 @@ export async function GET(_request: Request,{ params }: RouteContext) {
         count: updates.length,
         data: updates,
       },
-      { status: 200 }
+      { status: 200 },
     );
-
   } catch (error) {
     console.error("GET Incident Updates history Error:", error);
 
@@ -52,7 +65,101 @@ export async function GET(_request: Request,{ params }: RouteContext) {
         success: false,
         message: "Failed to fetch incident update history",
       },
-      { status: 500 }
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: Request, { params }: RouteContext) {
+  try {
+    await connectDB();
+
+    const { id } = await params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid incident ID" },
+        { status: 400 },
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: "Invalid JSON body" },
+        { status: 400 },
+      );
+    }
+
+    const parsed = addUpdateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message ?? "Invalid update payload",
+        },
+        { status: 400 },
+      );
+    }
+
+    const { message, status } = parsed.data;
+
+    const entry = await runWithOptionalTransaction(async (session) => {
+      const incidentQuery = Incident.findById(id);
+      const incident = session
+        ? await incidentQuery.session(session)
+        : await incidentQuery;
+
+      if (!incident) {
+        throw new Error("INCIDENT_NOT_FOUND");
+      }
+
+      if (status && incident.status !== status) {
+        incident.status = status;
+        incident.resolvedAt = status === "resolved" ? new Date() : null;
+        await incident.save(session ? { session } : undefined);
+      }
+
+      const [created] = await IncidentHistory.create(
+        [
+          {
+            incidentId: incident._id,
+            message,
+            status: status ?? null,
+          },
+        ],
+        session ? { session } : undefined,
+      );
+
+      return created;
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Incident update posted successfully",
+        data: entry,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message === "INCIDENT_NOT_FOUND") {
+      return NextResponse.json(
+        { success: false, message: "Incident not found" },
+        { status: 404 },
+      );
+    }
+
+    console.error("POST Incident Update Error:", error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Failed to post incident update",
+      },
+      { status: 500 },
     );
   }
 }

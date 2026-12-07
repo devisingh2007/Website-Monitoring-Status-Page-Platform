@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { Incident, Monitor, IncidentHistory } from "@/models";
+import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 export async function GET(request: Request) {
   try {
@@ -107,21 +108,38 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let session: mongoose.ClientSession | null = null;
   try {
     await connectDB();
 
-    const body = await request.json();
-    if (!body || typeof body !== "object") {
+    let body: Record<string, unknown>;
+    try {
+      const raw = await request.json();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return NextResponse.json(
+          { success: false, message: "Invalid request body" },
+          { status: 400 },
+        );
+      }
+      body = raw as Record<string, unknown>;
+    } catch {
       return NextResponse.json(
-        { success: false, message: "Invalid request body" },
+        { success: false, message: "Invalid JSON body" },
         { status: 400 },
       );
     }
 
     const { monitorId, title, description, severity, status } = body;
 
-    if (!monitorId || !title || !description || !severity) {
+    if (
+      typeof monitorId !== "string" ||
+      typeof title !== "string" ||
+      typeof description !== "string" ||
+      typeof severity !== "string" ||
+      !monitorId ||
+      !title ||
+      !description ||
+      !severity
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -139,8 +157,6 @@ export async function POST(request: Request) {
     }
 
     if (
-      typeof title !== "string" ||
-      typeof description !== "string" ||
       title.trim().length < 3 ||
       title.trim().length > 150 ||
       description.trim().length < 3 ||
@@ -152,9 +168,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const allowedSeverities = ["minor", "major", "critical"];
+    const allowedSeverities = ["minor", "major", "critical"] as const;
+    const validatedSeverity = allowedSeverities.find((s) => s === severity);
 
-    if (!allowedSeverities.includes(severity)) {
+    if (!validatedSeverity) {
       return NextResponse.json(
         { success: false, message: "Invalid incident severity" },
         { status: 400 },
@@ -166,9 +183,13 @@ export async function POST(request: Request) {
       "identified",
       "monitoring",
       "resolved",
-    ];
+    ] as const;
+    const validatedStatus =
+      status === undefined
+        ? ("investigating" as const)
+        : allowedStatuses.find((s) => s === status);
 
-    if (status !== undefined && !allowedStatuses.includes(status)) {
+    if (!validatedStatus) {
       return NextResponse.json(
         { success: false, message: "Invalid incident status" },
         { status: 400 },
@@ -184,38 +205,36 @@ export async function POST(request: Request) {
       );
     }
 
-    session = await mongoose.startSession();
-    let createdIncident: InstanceType<typeof Incident> | null = null;
-
-    await session.withTransaction(async () => {
+    const createdIncident = await runWithOptionalTransaction(async (session) => {
       const [incident] = await Incident.create(
         [
           {
             monitorId,
             title: title.trim(),
             description: description.trim(),
-            severity,
-            status: status,
-            ...(status === "resolved" && {
+            severity: validatedSeverity,
+            status: validatedStatus,
+            isManual: true,
+            ...(validatedStatus === "resolved" && {
               resolvedAt: new Date(),
             }),
           },
         ],
-        { session },
+        session ? { session } : undefined,
       );
 
       await IncidentHistory.create(
         [
           {
             incidentId: incident._id,
-            message: `Incident created: ${incident.title}`,
+            message: `Incident manually created: ${incident.title}`,
             status: incident.status,
           },
         ],
-        { session },
+        session ? { session } : undefined,
       );
 
-      createdIncident = incident;
+      return incident;
     });
 
     return NextResponse.json(
@@ -236,9 +255,5 @@ export async function POST(request: Request) {
       },
       { status: 500 },
     );
-  } finally {
-    if (session) {
-      await session.endSession();
-    }
   }
 }
