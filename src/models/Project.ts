@@ -1,6 +1,7 @@
-import mongoose, { Model, Schema } from "mongoose";
+import mongoose, { Model, Schema, Types } from "mongoose";
 
 export interface projectlook {
+  userId?: Types.ObjectId | null;
   name: string;
   description?: string;
   slug: string;
@@ -10,6 +11,12 @@ export interface projectlook {
 }
 const ProjectSchema = new Schema<projectlook>(
   {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
     name: {
       type: String,
       required: [true, "Project name is required"],
@@ -39,6 +46,9 @@ const ProjectSchema = new Schema<projectlook>(
     timestamps: true,
   },
 );
+
+ProjectSchema.index({ userId: 1, createdAt: -1 });
+
 const Project: Model<projectlook> =
   mongoose.models.Project ||
   mongoose.model<projectlook>("Project", ProjectSchema);

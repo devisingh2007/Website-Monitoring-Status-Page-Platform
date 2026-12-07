@@ -5,6 +5,7 @@ export { default as Incident } from "./Incident";
 export { default as IncidentHistory } from "./IncidentHistory";
 export {default as CronLock} from "./CronLock"
 export { default as Settings } from "./Settings";
+export { default as User } from "./User";
 
 export type { projectlook } from "./Project";
 export type { MonitorLook, MonitorType, MonitorStatus } from "./Monitor";
@@ -13,3 +14,4 @@ export type { IncidentHistoryLook } from "./IncidentHistory";
 export type {IncidentLook,IncidentStatus,IncidentSeverity} from "./Incident";
 export type {CronLockLook} from "./CronLock"
 export type { SettingsLook } from "./Settings";
+export type { UserLook, UserRole } from "./User";
