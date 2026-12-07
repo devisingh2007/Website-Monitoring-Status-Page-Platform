@@ -1,6 +1,6 @@
-import mongoose from "mongoose";
 import connectDB from "../db";
 import { Incident, IncidentHistory, Monitor } from "@/models";
+import { runWithOptionalTransaction } from "../with-optional-transaction";
 
 interface IncidentManagerOptions {
   monitorId: string;
@@ -15,8 +15,6 @@ export async function manageMonitorIncident({
 }: IncidentManagerOptions) {
   await connectDB();
 
-  let session: mongoose.ClientSession | null = null;
-
   let action:
     | "incident_created"
     | "existing_incident"
@@ -26,21 +24,26 @@ export async function manageMonitorIncident({
   let incidentId: string | null = null;
 
   try {
-    session = await mongoose.startSession();
-
-    await session.withTransaction(async () => {
-      const monitor = await Monitor.findById(monitorId).session(session!);
+    await runWithOptionalTransaction(async (session) => {
+      const monitorQuery = Monitor.findById(monitorId);
+      const monitor = session
+        ? await monitorQuery.session(session)
+        : await monitorQuery;
 
       if (!monitor) {
         throw new Error("Monitor not found");
       }
 
-      const openIncident = await Incident.findOne({
+      // Exclude manual incidents so automatic health checks do not auto-resolve them
+      const openQuery = Incident.findOne({
         monitorId: monitor._id,
+        isManual: { $ne: true },
         status: { $ne: "resolved" },
-      }).session(session!);
+      });
+      const openIncident = session
+        ? await openQuery.session(session)
+        : await openQuery;
 
-      // Monitor is down
       if (monitorStatus === "down") {
         if (openIncident) {
           action = "existing_incident";
@@ -57,9 +60,10 @@ export async function manageMonitorIncident({
                 errorMessage || "Monitor failed consecutive health checks",
               severity: "critical",
               status: "investigating",
+              isManual: false,
             },
           ],
-          { session },
+          session ? { session } : undefined,
         );
 
         await IncidentHistory.create(
@@ -71,7 +75,7 @@ export async function manageMonitorIncident({
               status: "investigating",
             },
           ],
-          { session },
+          session ? { session } : undefined,
         );
 
         action = "incident_created";
@@ -79,12 +83,11 @@ export async function manageMonitorIncident({
         return;
       }
 
-      // Monitor recovered
       if (monitorStatus === "operational" && openIncident) {
         openIncident.status = "resolved";
         openIncident.resolvedAt = new Date();
 
-        await openIncident.save({ session });
+        await openIncident.save(session ? { session } : undefined);
 
         await IncidentHistory.create(
           [
@@ -94,7 +97,7 @@ export async function manageMonitorIncident({
               status: "resolved",
             },
           ],
-          { session },
+          session ? { session } : undefined,
         );
 
         action = "incident_resolved";
@@ -114,10 +117,10 @@ export async function manageMonitorIncident({
       keyPattern?: Record<string, unknown>;
     };
 
-    // Handle duplicate active incident
     if (mongoError.code === 11000 && mongoError.keyPattern?.monitorId) {
       const existingIncident = await Incident.findOne({
         monitorId,
+        isManual: { $ne: true },
         status: {
           $in: ["investigating", "identified", "monitoring"],
         },
@@ -132,9 +135,5 @@ export async function manageMonitorIncident({
     }
 
     throw error;
-  } finally {
-    if (session) {
-      await session.endSession();
-    }
   }
 }

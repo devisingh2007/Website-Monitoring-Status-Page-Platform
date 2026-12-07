@@ -7,6 +7,7 @@ export interface IncidentLook {
   description: string;
   status: IncidentStatus;
   severity: IncidentSeverity;
+  isManual: boolean;
   startedAt: Date;
   resolvedAt?: Date | null;
   createdAt: Date;
@@ -50,6 +51,11 @@ const IncidentSchema = new Schema<IncidentLook>(
       required: true,
     },
 
+    isManual: {
+      type: Boolean,
+      default: false,
+    },
+
     startedAt: {
       type: Date,
       default: Date.now,
@@ -67,6 +73,17 @@ const IncidentSchema = new Schema<IncidentLook>(
   },
 );
 
+IncidentSchema.index(
+  { monitorId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      isManual: false,
+      status: { $in: ["investigating", "identified", "monitoring"] },
+    },
+  },
+);
+
 IncidentSchema.index({
   monitorId: 1,
   startedAt: -1,
@@ -74,6 +91,11 @@ IncidentSchema.index({
 
 IncidentSchema.index({
   status: 1,
+  startedAt: -1,
+});
+
+IncidentSchema.index({
+  severity: 1,
   startedAt: -1,
 });
 
