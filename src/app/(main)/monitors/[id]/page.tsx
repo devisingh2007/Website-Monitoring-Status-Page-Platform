@@ -8,7 +8,6 @@ import ResponseTimeChart from "@/components/monitors/ResponseTimeChart";
 import UptimeAnalytics from "@/components/monitors/UptimeAnalytics";
 import {
   ArrowLeft,
-  Globe,
   Monitor,
   Activity,
   AlertTriangle,
@@ -81,9 +80,11 @@ const [actionFeedback, setActionFeedback] = useState<{
 } | null>(null);
 const [checkRevision, setCheckRevision] = useState(0);
 const requestedMonitorId = useRef<string | null>(null);
-  const fetchMonitorDetails = useCallback(async () => {
+  const fetchMonitorDetails = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       setError("");
 
       const response = await fetch(`/api/monitors/${monitorId}`, {
@@ -106,7 +107,9 @@ const requestedMonitorId = useRef<string | null>(null);
           : "Something went wrong"
       );
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [monitorId]);
 
@@ -178,7 +181,7 @@ const handleRunCheckNow = async () => {
         : `Check failed: ${checkResult?.errorMessage || statusText}${latencyText}.`,
     });
 
-    await fetchMonitorDetails();
+    await fetchMonitorDetails(true);
     setCheckRevision((prev) => prev + 1);
   } catch (err) {
     setActionFeedback({
@@ -221,7 +224,7 @@ const handleTogglePause = async () => {
         : "Monitoring paused.",
     });
 
-    await fetchMonitorDetails();
+    await fetchMonitorDetails(true);
   } catch (err) {
     setActionFeedback({
       type: "error",
