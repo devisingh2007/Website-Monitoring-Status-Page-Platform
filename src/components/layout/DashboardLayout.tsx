@@ -1,16 +1,19 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import type { AuthenticatedUser } from "@/lib/auth/guards";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 import { X } from "lucide-react";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
+  user: AuthenticatedUser;
 }
 
 export default function DashboardLayout({
   children,
+  user,
 }: DashboardLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
@@ -25,6 +28,7 @@ export default function DashboardLayout({
           }
         >
           <Sidebar
+            userRole={user.role}
             collapsed={desktopSidebarCollapsed}
             onToggle={() => setDesktopSidebarCollapsed((collapsed) => !collapsed)}
           />
@@ -60,7 +64,7 @@ export default function DashboardLayout({
                 <div className="h-full w-full bg-white" />
               }
             >
-              <Sidebar />
+              <Sidebar userRole={user.role} />
             </Suspense>
 
           </div>
@@ -74,7 +78,7 @@ export default function DashboardLayout({
         <Suspense
           fallback={<div className="h-16 bg-white" />}
         >
-          <Navbar onMenuClick={() => setMobileSidebarOpen(true)}/>
+          <Navbar user={user} onMenuClick={() => setMobileSidebarOpen(true)} />
         </Suspense>
 
         {/* Page Content */}

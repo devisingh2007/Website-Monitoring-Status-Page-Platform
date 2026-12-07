@@ -13,46 +13,56 @@ import {
   AlertTriangle,
   History,
   Settings,
+  UserCog,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import type { UserRole } from "@/models";
 
-const navigation = [
-  {
-    title: "OVERVIEW",
-    items: [
-      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { name: "Analytics", href: "/analytics", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "MONITORING",
-    items: [
-      { name: "Projects", href: "/projects", icon: FolderKanban },
-      { name: "Monitors", href: "/monitors", icon: Monitor },
-      { name: "Incidents", href: "/incidents", icon: AlertTriangle },
-      { name: "Check History", href: "/history", icon: History },
-    ],
-  },
-  {
-    title: "PREFERENCES",
-    items: [
-      { name: "Settings", href: "/settings", icon: Settings },
-    ],
-  },
-];
+function getNavigation(userRole: UserRole) {
+  return [
+    {
+      title: "OVERVIEW",
+      items: [
+        { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+        { name: "Analytics", href: "/analytics", icon: BarChart3 },
+      ],
+    },
+    {
+      title: "MONITORING",
+      items: [
+        { name: "Projects", href: "/projects", icon: FolderKanban },
+        { name: "Monitors", href: "/monitors", icon: Monitor },
+        { name: "Incidents", href: "/incidents", icon: AlertTriangle },
+        { name: "Check History", href: "/history", icon: History },
+      ],
+    },
+    {
+      title: "ACCOUNT",
+      items: [
+        { name: "Account & Security", href: "/profile", icon: UserCog },
+        ...(userRole === "admin"
+          ? [{ name: "Settings", href: "/settings", icon: Settings }]
+          : []),
+      ],
+    },
+  ];
+}
 
 interface SidebarProps {
+  userRole?: UserRole;
   collapsed?: boolean;
   onToggle?: () => void;
 }
 
 export default function Sidebar({
+  userRole = "client",
   collapsed = false,
   onToggle,
 }: SidebarProps) {
   const pathname = usePathname();
   const [openIncidentCount, setOpenIncidentCount] = useState(0);
+  const navigation = getNavigation(userRole);
 
   useEffect(() => {
     const controller = new AbortController();
