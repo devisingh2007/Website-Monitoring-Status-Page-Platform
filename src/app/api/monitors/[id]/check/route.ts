@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import {
+  MonitorCheckError,
+  runMonitorCheck,
+} from "@/lib/monitoring/run-monitor-check";
 
-import { runMonitorCheck } from "@/lib/monitoring/run-monitor-check";
+type RouteContext = { params: Promise<{ id: string }> };
 
-type RouteContex = { params: Promise<{ id: string }> };
-
-export async function POST(request: Request, { params }: RouteContex) {
+export async function POST(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
 
@@ -15,16 +17,18 @@ export async function POST(request: Request, { params }: RouteContex) {
       data: result,
     });
   } catch (error) {
+    if (error instanceof MonitorCheckError) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: error.message,
+        },
+        { status: error.statusCode },
+      );
+    }
 
     const message =
-      error instanceof Error
-        ? error.message
-        : "Health check failed";
-
-    const status =
-      message === "Monitor not found" ? 404 :
-      message === "Monitor is disabled" ? 409 :
-      500;
+      error instanceof Error ? error.message : "Health check failed";
 
     console.error("Manual Monitor Check:", error);
 
@@ -33,7 +37,7 @@ export async function POST(request: Request, { params }: RouteContex) {
         success: false,
         message,
       },
-      { status }
+      { status: 500 },
     );
   }
 }

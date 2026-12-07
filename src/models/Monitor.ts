@@ -17,6 +17,7 @@ export interface MonitorLook {
   nextCheckAt: Date;
   lastCheckedAt: Date | null;
   lastResponseTime: number | null;
+  lockedUntil?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -108,6 +109,10 @@ const MonitorSchema = new Schema<MonitorLook>(
       min: 0,
       default: null,
     },
+    lockedUntil: {
+      type: Date,
+      default: null,
+    },
  
   },
   {
@@ -119,6 +124,7 @@ const MonitorSchema = new Schema<MonitorLook>(
 MonitorSchema.index({
   enabled: 1,
   nextCheckAt: 1,
+  lockedUntil: 1,
 });
 
 const Monitor: Model<MonitorLook> =

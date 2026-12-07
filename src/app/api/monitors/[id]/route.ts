@@ -288,10 +288,17 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
         );
       }
 
-      monitor.enabled = data.enabled;
+      if (data.enabled !== monitor.enabled) {
+        monitor.enabled = data.enabled;
 
-      if (data.enabled) {
-        monitor.nextCheckAt = new Date();
+        if (data.enabled) {
+          monitor.status = "operational";
+          monitor.failureCount = 0;
+          monitor.nextCheckAt = new Date();
+        } else {
+          monitor.status = "paused";
+          monitor.lockedUntil = null;
+        }
       }
     }
 

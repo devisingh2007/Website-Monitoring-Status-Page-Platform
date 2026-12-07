@@ -13,6 +13,8 @@ import {
   Activity,
   AlertTriangle,
   PauseCircle,
+  Play,
+  PlayCircle,
   Clock,
   RefreshCw,
   Loader2,
@@ -71,6 +73,13 @@ interface MonitorApiResponse {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 const [deleting, setDeleting] = useState(false);
 const [deleteError, setDeleteError] = useState("");
+const [checking, setChecking] = useState(false);
+const [togglingStatus, setTogglingStatus] = useState(false);
+const [actionFeedback, setActionFeedback] = useState<{
+  type: "success" | "error";
+  message: string;
+} | null>(null);
+const [checkRevision, setCheckRevision] = useState(0);
 const requestedMonitorId = useRef<string | null>(null);
   const fetchMonitorDetails = useCallback(async () => {
     try {
@@ -132,6 +141,95 @@ const handleDeleteMonitor = async () => {
     );
   } finally {
     setDeleting(false);
+  }
+};
+
+const handleRunCheckNow = async () => {
+  if (!monitor || !monitor.enabled || checking) return;
+
+  try {
+    setChecking(true);
+    setActionFeedback(null);
+
+    const response = await fetch(`/api/monitors/${monitorId}/check`, {
+      method: "POST",
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Manual check failed");
+    }
+
+    const checkResult = result.data?.checkResult;
+    const isSuccess = checkResult?.status === "success";
+    const statusText = checkResult?.statusCode
+      ? `HTTP ${checkResult.statusCode}`
+      : isSuccess
+        ? "Healthy"
+        : "Failed";
+    const latencyText =
+      checkResult?.responseTime != null ? ` (${checkResult.responseTime} ms)` : "";
+
+    setActionFeedback({
+      type: isSuccess ? "success" : "error",
+      message: isSuccess
+        ? `Check succeeded: ${statusText}${latencyText}.`
+        : `Check failed: ${checkResult?.errorMessage || statusText}${latencyText}.`,
+    });
+
+    await fetchMonitorDetails();
+    setCheckRevision((prev) => prev + 1);
+  } catch (err) {
+    setActionFeedback({
+      type: "error",
+      message:
+        err instanceof Error ? err.message : "Failed to run manual check",
+    });
+  } finally {
+    setChecking(false);
+  }
+};
+
+const handleTogglePause = async () => {
+  if (!monitor || togglingStatus) return;
+
+  const nextEnabled = !monitor.enabled;
+
+  try {
+    setTogglingStatus(true);
+    setActionFeedback(null);
+
+    const response = await fetch(`/api/monitors/${monitorId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ enabled: nextEnabled }),
+    });
+
+    const result: MonitorApiResponse = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Failed to update monitor state");
+    }
+
+    setActionFeedback({
+      type: "success",
+      message: nextEnabled
+        ? "Monitoring resumed. Status set to operational."
+        : "Monitoring paused.",
+    });
+
+    await fetchMonitorDetails();
+  } catch (err) {
+    setActionFeedback({
+      type: "error",
+      message:
+        err instanceof Error ? err.message : "Failed to update monitor state",
+    });
+  } finally {
+    setTogglingStatus(false);
   }
 };
 
@@ -293,6 +391,41 @@ useEffect(() => {
 
           <div className="flex flex-wrap gap-2">
             <button
+              type="button"
+              onClick={handleRunCheckNow}
+              disabled={!monitor.enabled || checking || togglingStatus}
+              title={
+                monitor.enabled
+                  ? "Run an immediate health check"
+                  : "Resume monitoring to run a manual check"
+              }
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {checking ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Play size={16} />
+              )}
+              {checking ? "Checking..." : "Check Now"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              disabled={togglingStatus || checking}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {togglingStatus ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : monitor.enabled ? (
+                <PauseCircle size={16} className="text-amber-600" />
+              ) : (
+                <PlayCircle size={16} className="text-emerald-600" />
+              )}
+              {monitor.enabled ? "Pause" : "Resume"}
+            </button>
+
+            <button
               onClick={() => void fetchMonitorDetails()}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
             >
@@ -320,6 +453,34 @@ useEffect(() => {
           </div>
         </div>
       </div>
+
+      {actionFeedback && (
+        <div
+          role={actionFeedback.type === "error" ? "alert" : "status"}
+          className={`flex items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
+            actionFeedback.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-800"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {actionFeedback.type === "success" ? (
+              <CheckCircle2 size={18} className="shrink-0" />
+            ) : (
+              <AlertTriangle size={18} className="shrink-0" />
+            )}
+            <span>{actionFeedback.message}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notice"
+            onClick={() => setActionFeedback(null)}
+            className="rounded p-1 hover:bg-black/5"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       {/* Current Status */}
       <section className="rounded-xl border border-slate-200 bg-white p-6">
@@ -408,9 +569,9 @@ useEffect(() => {
         </div>
       </section>
       {/* Response Time Analytics */}
-<ResponseTimeChart monitorId={monitor._id} />
+<ResponseTimeChart key={`rt-${monitor._id}-${checkRevision}`} monitorId={monitor._id} />
 {/* Uptime Analytics */}
-<UptimeAnalytics monitorId={monitor._id} />
+<UptimeAnalytics key={`up-${monitor._id}-${checkRevision}`} monitorId={monitor._id} />
 
       {/* Monitor Configuration */}
       <section className="rounded-xl border border-slate-200 bg-white p-6">
@@ -497,7 +658,7 @@ useEffect(() => {
         </div>
       </section>
 {monitor && (
-  <CheckHistory monitorId={monitor._id} />
+  <CheckHistory key={`hist-${monitor._id}-${checkRevision}`} monitorId={monitor._id} />
 )}
       {/* Timestamps */}
       <section className="rounded-xl border border-slate-200 bg-white p-6">
