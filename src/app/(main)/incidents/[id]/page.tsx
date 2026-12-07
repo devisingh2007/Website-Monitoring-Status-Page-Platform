@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Save,
   AlertCircle,
+  MessageSquarePlus,
 } from "lucide-react";
 
 type IncidentStatus =
@@ -41,6 +42,7 @@ interface Incident {
   description: string;
   severity: IncidentSeverity;
   status: IncidentStatus;
+  isManual?: boolean;
   startedAt: string;
   resolvedAt: string | null;
   monitorId: IncidentMonitor | null;
@@ -80,6 +82,28 @@ function formatDate(date: string) {
   });
 }
 
+function formatDuration(
+  startedAt: string,
+  resolvedAt: string | null,
+  referenceMs: number | null,
+): string {
+  const start = new Date(startedAt).getTime();
+  const end = resolvedAt ? new Date(resolvedAt).getTime() : referenceMs;
+  if (!Number.isFinite(start) || end === null || !Number.isFinite(end) || end < start) {
+    return "—";
+  }
+
+  const totalSeconds = Math.floor((end - start) / 1000);
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  if (totalMinutes < 60) return `${totalMinutes}m ${totalSeconds % 60}s`;
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours < 24) return `${hours}h ${mins}m`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h`;
+}
+
 function IncidentDetailsContent() {
   const params = useParams<{ id: string }>();
   const incidentId = params.id;
@@ -102,6 +126,10 @@ function IncidentDetailsContent() {
     useState<IncidentSeverity>("minor");
 
   const [editLoading, setEditLoading] = useState(false);
+  const [referenceMs, setReferenceMs] = useState<number | null>(null);
+  const [updateMessage, setUpdateMessage] = useState("");
+  const [updateStatus, setUpdateStatus] = useState<"" | IncidentStatus>("");
+  const [postingUpdate, setPostingUpdate] = useState(false);
 
   const getIncidentData = useCallback(async () => {
     const [incidentResponse, historyResponse] = await Promise.all([
@@ -139,6 +167,7 @@ function IncidentDetailsContent() {
       setIncident(data.incident);
       setSelectedStatus(data.incident.status);
       setHistory(data.history);
+      setReferenceMs(Date.now());
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong"
@@ -159,6 +188,7 @@ function IncidentDetailsContent() {
         setIncident(data.incident);
         setSelectedStatus(data.incident.status);
         setHistory(data.history);
+        setReferenceMs(Date.now());
       })
       .catch((err: unknown) => {
         if (!isCurrent) return;
@@ -270,6 +300,47 @@ function IncidentDetailsContent() {
     }
   };
 
+  const handlePostTimelineUpdate = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    if (!incident || updateMessage.trim().length < 3) return;
+
+    try {
+      setPostingUpdate(true);
+      setError("");
+      setSuccessMessage("");
+
+      const response = await fetch(`/api/incidents/${incidentId}/history`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: updateMessage.trim(),
+          ...(updateStatus ? { status: updateStatus } : {}),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to post timeline update");
+      }
+
+      setUpdateMessage("");
+      setUpdateStatus("");
+      setSuccessMessage("Timeline update added.");
+      await fetchIncidentData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to post timeline update",
+      );
+    } finally {
+      setPostingUpdate(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -327,6 +398,16 @@ function IncidentDetailsContent() {
               }`}
             >
               {incident.severity}
+            </span>
+
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                incident.isManual
+                  ? "bg-purple-50 text-purple-700"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {incident.isManual ? "Manual Incident" : "Auto-Detected"}
             </span>
           </div>
 
@@ -411,6 +492,10 @@ function IncidentDetailsContent() {
               ? `Resolved: ${formatDate(incident.resolvedAt)}`
               : "Incident is not resolved yet"}
           </p>
+          <p className="mt-1 text-xs font-semibold text-slate-700">
+            Duration:{" "}
+            {formatDuration(incident.startedAt, incident.resolvedAt, referenceMs)}
+          </p>
         </InfoCard>
       </div>
 
@@ -436,7 +521,7 @@ function IncidentDetailsContent() {
                   Incident Timeline
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Automatically recorded incident activity.
+                  Automatic events and manual investigation updates.
                 </p>
               </div>
 
@@ -482,6 +567,60 @@ function IncidentDetailsContent() {
                 ))}
               </div>
             )}
+
+            {/* Post Manual Update Form */}
+            <form
+              onSubmit={handlePostTimelineUpdate}
+              className="mt-6 space-y-3 border-t border-slate-100 pt-5"
+            >
+              <label
+                htmlFor="timeline-update-message"
+                className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"
+              >
+                <MessageSquarePlus size={16} className="text-blue-600" />
+                Add Investigation Update
+              </label>
+              <textarea
+                id="timeline-update-message"
+                rows={3}
+                minLength={3}
+                maxLength={1000}
+                required
+                value={updateMessage}
+                onChange={(e) => setUpdateMessage(e.target.value)}
+                placeholder="Write an update for the timeline (e.g. Identified database bottleneck, deploying fix)..."
+                className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <select
+                  aria-label="Optional status update"
+                  value={updateStatus}
+                  onChange={(e) =>
+                    setUpdateStatus(e.target.value as "" | IncidentStatus)
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm capitalize outline-none focus:border-blue-500"
+                >
+                  <option value="">Keep current status ({incident.status})</option>
+                  {statuses.map((st) => (
+                    <option key={st} value={st}>
+                      Set status: {st}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={postingUpdate || updateMessage.trim().length < 3}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {postingUpdate ? (
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <MessageSquarePlus className="h-4 w-4" />
+                  )}
+                  {postingUpdate ? "Posting..." : "Post Update"}
+                </button>
+              </div>
+            </form>
           </section>
         </div>
 

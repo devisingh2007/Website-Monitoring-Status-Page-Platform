@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Plus,
 } from "lucide-react";
 import { IncidentStatus,IncidentSeverity,Pagination,Incident } from "@/types/incident";
 
@@ -35,8 +36,30 @@ function formatDate(date: string) {
   });
 }
 
+function formatDuration(
+  startedAt: string,
+  resolvedAt: string | null,
+  referenceMs: number | null,
+): string {
+  const start = new Date(startedAt).getTime();
+  const end = resolvedAt ? new Date(resolvedAt).getTime() : referenceMs;
+  if (!Number.isFinite(start) || end === null || !Number.isFinite(end) || end < start) {
+    return "—";
+  }
+
+  const totalMinutes = Math.floor((end - start) / 60_000);
+  if (totalMinutes < 1) return "< 1m";
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours < 24) return `${hours}h ${mins}m`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h`;
+}
+
 export default function IncidentsPage() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<Pagination>({
     total: 0,
     page: 1,
@@ -46,59 +69,70 @@ export default function IncidentsPage() {
 
   const [statusFilter, setStatusFilter] = useState("");
   const [severityFilter, setSeverityFilter] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-
-  const fetchIncidents = useCallback(async () => {
-    try {
-      setError("");
-
-      const params = new URLSearchParams({
-        page: String(pagination.page),
-        limit: String(pagination.limit),
-      });
-
-      if (statusFilter) params.set("status", statusFilter);
-      if (severityFilter) params.set("severity", severityFilter);
-
-      const response = await fetch(
-        `/api/incidents?${params.toString()}`,
-        { cache: "no-store" }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Failed to fetch incidents");
-      }
-
-      setIncidents(result.data ?? []);
-      setPagination(result.pagination);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong"
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [pagination.page, pagination.limit, statusFilter, severityFilter]);
+  const [referenceMs, setReferenceMs] = useState<number | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    void fetchIncidents();
-  }, [fetchIncidents]);
+    const controller = new AbortController();
+    let isCurrent = true;
+
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "10",
+    });
+
+    if (statusFilter) params.set("status", statusFilter);
+    if (severityFilter) params.set("severity", severityFilter);
+
+    fetch(`/api/incidents?${params.toString()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Failed to fetch incidents");
+        }
+        return result as { data?: Incident[]; pagination: Pagination };
+      })
+      .then((result) => {
+        if (!isCurrent) return;
+        setError("");
+        setIncidents(result.data ?? []);
+        setPagination(result.pagination);
+        setReferenceMs(Date.now());
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent) return;
+        if (err instanceof Error && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Something went wrong");
+      })
+      .finally(() => {
+        if (!isCurrent) return;
+        setLoading(false);
+        setRefreshing(false);
+      });
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [page, statusFilter, severityFilter, refreshKey]);
 
   const handleStatusChange = (value: string) => {
+    setLoading(true);
     setStatusFilter(value);
-    setPagination((prev) => ({ ...prev, page: 1 }));
+    setPage(1);
   };
 
   const handleSeverityChange = (value: string) => {
+    setLoading(true);
     setSeverityFilter(value);
-    setPagination((prev) => ({ ...prev, page: 1 }));
+    setPage(1);
   };
 
   const activeCount = incidents.filter(
@@ -115,7 +149,7 @@ export default function IncidentsPage() {
 
   const handleRefresh = () => {
     setRefreshing(true);
-    void fetchIncidents();
+    setRefreshKey((current) => current + 1);
   };
 
   return (
@@ -135,18 +169,28 @@ export default function IncidentsPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleRefresh}
-          disabled={loading || refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${
-              refreshing ? "animate-spin" : ""
-            }`}
-          />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleRefresh}
+            disabled={loading || refreshing}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${
+                refreshing ? "animate-spin" : ""
+              }`}
+            />
+            Refresh
+          </button>
+
+          <Link
+            href="/incidents/new"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" />
+            Create Incident
+          </Link>
+        </div>
       </div>
 
       {/* Statistics */}
@@ -256,6 +300,9 @@ export default function IncidentsPage() {
                   Started At
                 </th>
                 <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Duration
+                </th>
+                <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Action
                 </th>
               </tr>
@@ -264,7 +311,7 @@ export default function IncidentsPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-16 text-center">
+                  <td colSpan={7} className="px-5 py-16 text-center">
                     <RefreshCw className="mx-auto h-6 w-6 animate-spin text-blue-600" />
                     <p className="mt-3 text-sm text-slate-500">
                       Loading incidents...
@@ -273,7 +320,7 @@ export default function IncidentsPage() {
                 </tr>
               ) : incidents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-16 text-center">
+                  <td colSpan={7} className="px-5 py-16 text-center">
                     <CheckCircle2 className="mx-auto h-9 w-9 text-green-500" />
                     <p className="mt-3 font-semibold text-slate-800">
                       No incidents found
@@ -290,9 +337,16 @@ export default function IncidentsPage() {
                     className="transition hover:bg-slate-50"
                   >
                     <td className="max-w-[260px] px-5 py-4">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        {incident.title}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {incident.title}
+                        </p>
+                        {incident.isManual && (
+                          <span className="shrink-0 rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-purple-700">
+                            Manual
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-1 truncate text-xs text-slate-500">
                         {incident.description}
                       </p>
@@ -331,6 +385,19 @@ export default function IncidentsPage() {
                       {formatDate(incident.startedAt)}
                     </td>
 
+                    <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-slate-700">
+                      {formatDuration(
+                        incident.startedAt,
+                        incident.resolvedAt,
+                        referenceMs,
+                      )}
+                      {!incident.resolvedAt && (
+                        <span className="ml-1.5 text-xs text-amber-600">
+                          (Ongoing)
+                        </span>
+                      )}
+                    </td>
+
                     <td className="px-5 py-4">
                       <Link
                         href={`/incidents/${incident._id}`}
@@ -358,12 +425,10 @@ export default function IncidentsPage() {
             <div className="flex items-center gap-2">
               <button
                 disabled={pagination.page <= 1}
-                onClick={() =>
-                  setPagination((prev) => ({
-                    ...prev,
-                    page: prev.page - 1,
-                  }))
-                }
+                onClick={() => {
+                  setLoading(true);
+                  setPage((prev) => Math.max(1, prev - 1));
+                }}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -372,12 +437,10 @@ export default function IncidentsPage() {
 
               <button
                 disabled={pagination.page >= pagination.totalPages}
-                onClick={() =>
-                  setPagination((prev) => ({
-                    ...prev,
-                    page: prev.page + 1,
-                  }))
-                }
+                onClick={() => {
+                  setLoading(true);
+                  setPage((prev) => prev + 1);
+                }}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
