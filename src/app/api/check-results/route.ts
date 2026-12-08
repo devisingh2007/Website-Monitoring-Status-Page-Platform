@@ -1,10 +1,17 @@
 import {NextResponse} from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
+import { requireAuth } from "@/lib/auth/guards";
+import { checkMonitorAccess } from "@/lib/auth/scoping";
 import {CheckResult, Monitor} from "@/models";
 import { verifyCronHeaderSecret } from "@/lib/monitoring/cron-auth";
 export async function GET(request: Request) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
     const { searchParams } = new URL(request.url);
 
@@ -16,6 +23,23 @@ export async function GET(request: Request) {
     if (!monitorId || !mongoose.Types.ObjectId.isValid(monitorId)) {
       return NextResponse.json({success: false,message: "A valid monitorId is required"},
         { status: 400 }
+      );
+    }
+
+    const access = await checkMonitorAccess(auth.user, monitorId);
+    if (!access.exists) {
+      return NextResponse.json(
+        { success: false, message: "Monitor not found" },
+        { status: 404 },
+      );
+    }
+    if (!access.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have access to this monitor's check results",
+        },
+        { status: 403 },
       );
     }
 

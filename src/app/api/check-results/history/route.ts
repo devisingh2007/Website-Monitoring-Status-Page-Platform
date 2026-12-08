@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
+import { requireAuth } from "@/lib/auth/guards";
+import {
+  checkMonitorAccess,
+  getAccessibleMonitorIds,
+} from "@/lib/auth/scoping";
 import { CheckResult, Monitor } from "@/models";
 
 type CheckStatus = "success" | "failure";
@@ -14,6 +19,11 @@ const rangeDurations: Record<Exclude<TimeRange, "all">, number> = {
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { searchParams } = new URL(request.url);
@@ -58,17 +68,65 @@ export async function GET(request: Request) {
     }
 
     const filter: {
-      monitorId?: mongoose.Types.ObjectId;
+      monitorId?: mongoose.Types.ObjectId | { $in: mongoose.Types.ObjectId[] };
       status?: CheckStatus;
       checkedAt?: { $gte: Date };
     } = {};
-    if (monitorId) filter.monitorId = new mongoose.Types.ObjectId(monitorId);
+
+    const accessibleMonitorIds = await getAccessibleMonitorIds(auth.user);
+
+    if (monitorId) {
+      const access = await checkMonitorAccess(auth.user, monitorId);
+      if (!access.exists) {
+        return NextResponse.json(
+          { success: false, message: "Monitor not found" },
+          { status: 404 },
+        );
+      }
+      if (!access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this monitor's history",
+          },
+          { status: 403 },
+        );
+      }
+      filter.monitorId = new mongoose.Types.ObjectId(monitorId);
+    } else if (accessibleMonitorIds !== null) {
+      if (accessibleMonitorIds.length === 0) {
+        return NextResponse.json({
+          success: true,
+          data: [],
+          monitors: [],
+          pagination: {
+            page,
+            limit,
+            total: 0,
+            totalPages: 0,
+          },
+          summary: {
+            total: 0,
+            successes: 0,
+            failures: 0,
+            averageResponseTime: null,
+          },
+        });
+      }
+      filter.monitorId = { $in: accessibleMonitorIds };
+    }
+
     if (status) filter.status = status as CheckStatus;
     if (range !== "all") {
       filter.checkedAt = {
         $gte: new Date(Date.now() - rangeDurations[range as Exclude<TimeRange, "all">]),
       };
     }
+
+    const monitorDropdownFilter =
+      accessibleMonitorIds === null
+        ? {}
+        : { _id: { $in: accessibleMonitorIds } };
 
     const skip = (page - 1) * limit;
     const [checks, total, summaryRows, monitors] = await Promise.all([
@@ -95,7 +153,9 @@ export async function GET(request: Request) {
           },
         },
       ]),
-      Monitor.find({}, { name: 1, url: 1 }).sort({ name: 1 }).lean(),
+      Monitor.find(monitorDropdownFilter, { name: 1, url: 1 })
+        .sort({ name: 1 })
+        .lean(),
     ]);
 
     const summary = summaryRows[0] ?? {

@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
-import { Incident } from "@/models";
-import { IncidentHistory } from "@/models";
+import { requireAuth } from "@/lib/auth/guards";
+import { parseJsonRequest } from "@/lib/auth/route-helpers";
+import { checkMonitorAccess } from "@/lib/auth/scoping";
+import { Incident, IncidentHistory } from "@/models";
+import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
-type RouteContext = {params: Promise<{ id: string }>;
+type RouteContext = {
+  params: Promise<{ id: string }>;
 };
 
 type IncidentStatus =
@@ -12,19 +16,23 @@ type IncidentStatus =
   | "identified"
   | "monitoring"
   | "resolved";
-export async function GET(_request: Request,{ params }: RouteContext) {
+type IncidentSeverity = "minor" | "major" | "critical";
+
+export async function GET(_request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid incident ID"
-        },
-        { status: 400 }
+        { success: false, message: "Invalid incident ID" },
+        { status: 400 },
       );
     }
 
@@ -33,78 +41,109 @@ export async function GET(_request: Request,{ params }: RouteContext) {
       .lean();
 
     if (!incident) {
-      return NextResponse.json({success: false,message: "Incident not found"},{ status: 404 });
+      return NextResponse.json(
+        { success: false, message: "Incident not found" },
+        { status: 404 },
+      );
     }
 
-    
+    if (auth.user.role !== "admin") {
+      const populatedMonitor = incident.monitorId as unknown as
+        | { _id?: mongoose.Types.ObjectId }
+        | mongoose.Types.ObjectId
+        | null;
+      const rawMonitorId =
+        populatedMonitor &&
+        typeof populatedMonitor === "object" &&
+        "_id" in populatedMonitor &&
+        populatedMonitor._id
+          ? populatedMonitor._id
+          : populatedMonitor;
+
+      const access = rawMonitorId
+        ? await checkMonitorAccess(auth.user, rawMonitorId.toString())
+        : { exists: false as const };
+
+      if (!access.exists || !access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this incident",
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     return NextResponse.json(
       {
         success: true,
-        data: incident
+        data: incident,
       },
-      { status: 200 }
+      { status: 200 },
     );
-
   } catch (error) {
     console.error("GET Incident By ID Error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: "Failed to fetch incident"
+        message: "Failed to fetch incident",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
-export async function PATCH(
-  request: Request,
-  { params }: RouteContext
-) {
-  let session: mongoose.ClientSession | null = null;
-
+export async function PATCH(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
 
-    // Validate incident ID
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { success: false, message: "Invalid incident ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const body = await request.json();
+    const bodyResult = await parseJsonRequest(request);
+    if (!bodyResult.ok) {
+      return bodyResult.response;
+    }
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    if (
+      !bodyResult.data ||
+      typeof bodyResult.data !== "object" ||
+      Array.isArray(bodyResult.data)
+    ) {
       return NextResponse.json(
         { success: false, message: "Invalid request body" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const allowedFields = [
-      "title",
-      "description",
-      "severity",
-      "status",
-    ];
+    const body = bodyResult.data as Record<string, unknown>;
 
+    const allowedFields = ["title", "description", "severity", "status"];
     const hasAllowedField = allowedFields.some((field) =>
-      Object.prototype.hasOwnProperty.call(body, field)
+      Object.prototype.hasOwnProperty.call(body, field),
     );
 
     if (!hasAllowedField) {
       return NextResponse.json(
         { success: false, message: "No valid fields provided" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Validate title
+    let validatedTitle: string | undefined;
     if (Object.prototype.hasOwnProperty.call(body, "title")) {
       if (
         typeof body.title !== "string" ||
@@ -113,12 +152,13 @@ export async function PATCH(
       ) {
         return NextResponse.json(
           { success: false, message: "Invalid incident title" },
-          { status: 400 }
+          { status: 400 },
         );
       }
+      validatedTitle = body.title.trim();
     }
 
-    // Validate description
+    let validatedDescription: string | undefined;
     if (Object.prototype.hasOwnProperty.call(body, "description")) {
       if (
         typeof body.description !== "string" ||
@@ -127,48 +167,75 @@ export async function PATCH(
       ) {
         return NextResponse.json(
           { success: false, message: "Invalid description" },
-          { status: 400 }
+          { status: 400 },
         );
       }
+      validatedDescription = body.description.trim();
     }
 
-    // Validate severity
-    const severities = ["minor", "major", "critical"];
+    const severities: readonly IncidentSeverity[] = [
+      "minor",
+      "major",
+      "critical",
+    ];
+    let validatedSeverity: IncidentSeverity | undefined;
+    if (Object.prototype.hasOwnProperty.call(body, "severity")) {
+      const matched = severities.find((s) => s === body.severity);
+      if (!matched) {
+        return NextResponse.json(
+          { success: false, message: "Invalid severity" },
+          { status: 400 },
+        );
+      }
+      validatedSeverity = matched;
+    }
 
-    if (
-      Object.prototype.hasOwnProperty.call(body, "severity") &&
-      (typeof body.severity !== "string" ||
-        !severities.includes(body.severity))
-    ) {
+    const statuses: readonly IncidentStatus[] = [
+      "investigating",
+      "identified",
+      "monitoring",
+      "resolved",
+    ];
+    let validatedStatus: IncidentStatus | undefined;
+    if (Object.prototype.hasOwnProperty.call(body, "status")) {
+      const matched = statuses.find((s) => s === body.status);
+      if (!matched) {
+        return NextResponse.json(
+          { success: false, message: "Invalid incident status" },
+          { status: 400 },
+        );
+      }
+      validatedStatus = matched;
+    }
+
+    const existingIncident = await Incident.findById(id)
+      .select("monitorId")
+      .lean();
+
+    if (!existingIncident) {
       return NextResponse.json(
-        { success: false, message: "Invalid severity" },
-        { status: 400 }
+        { success: false, message: "Incident not found" },
+        { status: 404 },
       );
     }
 
-
-const statuses: readonly IncidentStatus[] = [
-  "investigating",
-  "identified",
-  "monitoring",
-  "resolved",
-];
-
-    if (
-      Object.prototype.hasOwnProperty.call(body, "status") &&
-      (typeof body.status !== "string" ||
-        !statuses.includes(body.status))
-    ) {
+    const access = await checkMonitorAccess(
+      auth.user,
+      existingIncident.monitorId,
+    );
+    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
       return NextResponse.json(
-        { success: false, message: "Invalid incident status" },
-        { status: 400 }
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to edit this incident",
+        },
+        { status: 403 },
       );
     }
 
-    session = await mongoose.startSession();
-
-    await session.withTransaction(async () => {
-      const incident = await Incident.findById(id).session(session!);
+    const updatedIncident = await runWithOptionalTransaction(async (session) => {
+      const sessionOption = session ? { session } : undefined;
+      const incident = await Incident.findById(id, null, sessionOption);
 
       if (!incident) {
         throw new Error("INCIDENT_NOT_FOUND");
@@ -182,86 +249,63 @@ const statuses: readonly IncidentStatus[] = [
 
       let statusChanged = false;
 
-      // Title change
-      if (body.title !== undefined) {
-        const newTitle = body.title.trim();
-
-        if (incident.title !== newTitle) {
-          incident.title = newTitle;
-
-          historyEntries.push({
-            incidentId: incident._id,
-            message: `Title updated: ${newTitle}`,
-            status: null,
-          });
-        }
+      if (validatedTitle !== undefined && incident.title !== validatedTitle) {
+        incident.title = validatedTitle;
+        historyEntries.push({
+          incidentId: incident._id,
+          message: `Title updated: ${validatedTitle}`,
+          status: null,
+        });
       }
 
-      // Description change
-      if (body.description !== undefined) {
-        const newDescription = body.description.trim();
-
-        if (incident.description !== newDescription) {
-          incident.description = newDescription;
-
-          historyEntries.push({
-            incidentId: incident._id,
-            message: "Incident description updated",
-            status: null,
-          });
-        }
+      if (
+        validatedDescription !== undefined &&
+        incident.description !== validatedDescription
+      ) {
+        incident.description = validatedDescription;
+        historyEntries.push({
+          incidentId: incident._id,
+          message: "Incident description updated",
+          status: null,
+        });
       }
 
-      // Severity change
-      if (body.severity !== undefined) {
-        const newSeverity = body.severity;
-
-        if (incident.severity !== newSeverity) {
-          const previousSeverity = incident.severity;
-
-          incident.severity = newSeverity;
-
-          historyEntries.push({
-            incidentId: incident._id,
-            message: `Severity changed: ${previousSeverity} → ${newSeverity}`,
-            status: null,
-          });
-        }
+      if (
+        validatedSeverity !== undefined &&
+        incident.severity !== validatedSeverity
+      ) {
+        const previousSeverity = incident.severity;
+        incident.severity = validatedSeverity;
+        historyEntries.push({
+          incidentId: incident._id,
+          message: `Severity changed: ${previousSeverity} → ${validatedSeverity}`,
+          status: null,
+        });
       }
 
-      // Status change
-      if (body.status !== undefined) {
-        const newStatus = body.status;
-
-        if (incident.status !== newStatus) {
-          const previousStatus = incident.status;
-
-          incident.status = newStatus;
-          statusChanged = true;
-
-          historyEntries.push({
-            incidentId: incident._id,
-            message: `Status changed: ${previousStatus} → ${newStatus}`,
-            status: newStatus,
-          });
-        }
+      if (validatedStatus !== undefined && incident.status !== validatedStatus) {
+        const previousStatus = incident.status;
+        incident.status = validatedStatus;
+        statusChanged = true;
+        historyEntries.push({
+          incidentId: incident._id,
+          message: `Status changed: ${previousStatus} → ${validatedStatus}`,
+          status: validatedStatus,
+        });
       }
 
-      // Update resolvedAt only when status actually changes
       if (statusChanged) {
         incident.resolvedAt =
           incident.status === "resolved" ? new Date() : null;
       }
 
-      // Save only if something actually changed
       if (historyEntries.length > 0) {
-        await incident.save({ session });
-
-        await IncidentHistory.create(historyEntries, { session });
+        await incident.save(sessionOption);
+        await IncidentHistory.create(historyEntries, sessionOption);
       }
-    });
 
-    const updatedIncident = await Incident.findById(id);
+      return incident;
+    });
 
     return NextResponse.json(
       {
@@ -269,13 +313,13 @@ const statuses: readonly IncidentStatus[] = [
         message: "Incident updated successfully",
         data: updatedIncident,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     if (error instanceof Error && error.message === "INCIDENT_NOT_FOUND") {
       return NextResponse.json(
         { success: false, message: "Incident not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -286,19 +330,18 @@ const statuses: readonly IncidentStatus[] = [
         success: false,
         message: "Failed to update incident",
       },
-      { status: 500 }
+      { status: 500 },
     );
-  } finally {
-    if (session) {
-      await session.endSession();
-    }
   }
 }
 
-
-
-export async function DELETE(_request: Request,{ params }: RouteContext) {
+export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
@@ -309,45 +352,59 @@ export async function DELETE(_request: Request,{ params }: RouteContext) {
           success: false,
           message: "Invalid incident ID",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const incident = await Incident.findById(id);
+    const incident = await Incident.findById(id).select("_id monitorId").lean();
 
     if (!incident) {
       return NextResponse.json(
         {
           success: false,
-          message: "Incident not found"
+          message: "Incident not found",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
-    await IncidentHistory.deleteMany({
-      incidentId: incident._id,
-    });
+    const access = await checkMonitorAccess(auth.user, incident.monitorId);
+    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Forbidden: You do not have permission to delete this incident",
+        },
+        { status: 403 },
+      );
+    }
 
-    await Incident.findByIdAndDelete(id);
+    await runWithOptionalTransaction(async (session) => {
+      const sessionOption = session ? { session } : undefined;
+      await IncidentHistory.deleteMany(
+        { incidentId: incident._id },
+        sessionOption,
+      );
+      await Incident.findByIdAndDelete(id, sessionOption);
+    });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Incident and its updates history deleted successfully"
+        message: "Incident and its updates history deleted successfully",
       },
-      { status: 200 }
+      { status: 200 },
     );
-
   } catch (error) {
     console.error("DELETE Incident Error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: "Failed to delete incident"
+        message: "Failed to delete incident",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

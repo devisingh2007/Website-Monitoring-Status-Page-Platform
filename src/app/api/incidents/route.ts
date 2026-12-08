@@ -1,11 +1,21 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
-import { Incident, Monitor, IncidentHistory } from "@/models";
+import { requireAuth } from "@/lib/auth/guards";
+import {
+  checkMonitorAccess,
+  getAccessibleMonitorIds,
+} from "@/lib/auth/scoping";
+import { Incident, IncidentHistory } from "@/models";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
     const { searchParams } = new URL(request.url);
 
@@ -62,7 +72,43 @@ export async function GET(request: Request) {
     const filter: Record<string, unknown> = {};
 
     if (monitorId) {
+      const access = await checkMonitorAccess(auth.user, monitorId);
+      if (!access.exists) {
+        return NextResponse.json(
+          { success: false, message: "Monitor not found" },
+          { status: 404 },
+        );
+      }
+      if (!access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this monitor's incidents",
+          },
+          { status: 403 },
+        );
+      }
       filter.monitorId = new mongoose.Types.ObjectId(monitorId);
+    } else {
+      const accessibleMonitorIds = await getAccessibleMonitorIds(auth.user);
+      if (accessibleMonitorIds !== null) {
+        if (accessibleMonitorIds.length === 0) {
+          return NextResponse.json(
+            {
+              success: true,
+              pagination: {
+                total: 0,
+                page,
+                limit,
+                totalPages: 0,
+              },
+              data: [],
+            },
+            { status: 200 },
+          );
+        }
+        filter.monitorId = { $in: accessibleMonitorIds };
+      }
     }
 
     if (status) filter.status = status;
@@ -109,6 +155,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     let body: Record<string, unknown>;
@@ -196,12 +247,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const monitor = await Monitor.findById(monitorId);
+    const access = await checkMonitorAccess(auth.user, monitorId);
 
-    if (!monitor) {
+    if (!access.exists) {
       return NextResponse.json(
         { success: false, message: "Monitor not found" },
         { status: 404 },
+      );
+    }
+
+    if (!access.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to create incidents for this monitor",
+        },
+        { status: 403 },
       );
     }
 

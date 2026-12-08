@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
 import connectDB from "@/lib/db";
+import { requireAuth } from "@/lib/auth/guards";
+import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { Incident, IncidentHistory } from "@/models";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
@@ -23,6 +25,11 @@ const addUpdateSchema = z.object({
 
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
@@ -34,12 +41,23 @@ export async function GET(_request: Request, { params }: RouteContext) {
       );
     }
 
-    const incident = await Incident.findById(id);
+    const incident = await Incident.findById(id).select("_id monitorId").lean();
 
     if (!incident) {
       return NextResponse.json(
         { success: false, message: "Incident not found" },
         { status: 404 },
+      );
+    }
+
+    const access = await checkMonitorAccess(auth.user, incident.monitorId);
+    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have access to this incident",
+        },
+        { status: 403 },
       );
     }
 
@@ -72,6 +90,11 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
@@ -80,6 +103,31 @@ export async function POST(request: Request, { params }: RouteContext) {
       return NextResponse.json(
         { success: false, message: "Invalid incident ID" },
         { status: 400 },
+      );
+    }
+
+    const existingIncident = await Incident.findById(id)
+      .select("_id monitorId")
+      .lean();
+
+    if (!existingIncident) {
+      return NextResponse.json(
+        { success: false, message: "Incident not found" },
+        { status: 404 },
+      );
+    }
+
+    const access = await checkMonitorAccess(
+      auth.user,
+      existingIncident.monitorId,
+    );
+    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to update this incident",
+        },
+        { status: 403 },
       );
     }
 
