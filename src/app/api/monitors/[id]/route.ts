@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import {Monitor,CheckResult,Incident,IncidentHistory} from "@/models";
 import connectDB from "@/lib/db";
+import { requireAuth } from "@/lib/auth/guards";
+import {
+  canAccessProject,
+  canAccessProjectById,
+} from "@/lib/auth/scoping";
+import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -10,6 +16,11 @@ type RouteContext = {
 
 export async function GET(_request: Request,{ params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
@@ -22,13 +33,27 @@ export async function GET(_request: Request,{ params }: RouteContext) {
     }
 
     const monitor = await Monitor.findById(id)
-      .populate("projectId", "name slug isActive")
+      .populate("projectId", "name slug isActive userId")
       .lean();
 
     if (!monitor) {
       return NextResponse.json(
         { success: false, message: "Monitor not found" },
         { status: 404 }
+      );
+    }
+
+    const populatedProject = monitor.projectId as unknown as
+      | { userId?: mongoose.Types.ObjectId | string | null }
+      | null;
+    const hasAccess =
+      auth.user.role === "admin" ||
+      (populatedProject ? canAccessProject(auth.user, populatedProject) : false);
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: You do not have access to this monitor" },
+        { status: 403 }
       );
     }
 
@@ -52,6 +77,11 @@ export async function GET(_request: Request,{ params }: RouteContext) {
 
 export async function PATCH(request: Request,{ params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
@@ -91,6 +121,14 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
       return NextResponse.json(
         { success: false, message: "Monitor not found" },
         { status: 404 }
+      );
+    }
+
+    const hasAccess = await canAccessProjectById(auth.user, monitor.projectId);
+    if (!hasAccess) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: You do not have permission to edit this monitor" },
+        { status: 403 }
       );
     }
 
@@ -334,9 +372,12 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
 // ==========================================
 
 export async function DELETE(_request: Request,{ params }: RouteContext) {
-  let session: mongoose.ClientSession | undefined;
-
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { id } = await params;
@@ -351,58 +392,72 @@ export async function DELETE(_request: Request,{ params }: RouteContext) {
       );
     }
 
-    session = await mongoose.startSession();
+    const existingMonitor = await Monitor.findById(id)
+      .select("projectId")
+      .lean();
 
-    const deletedCounts = {
-      checkResults: 0,
-      incidents: 0,
-      incidentHistories: 0,
-    };
+    if (!existingMonitor) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Monitor not found",
+        },
+        { status: 404 }
+      );
+    }
 
-    await session.withTransaction(async () => {
-      const monitor = await Monitor.findById(id).session(session!);
+    const hasAccess = await canAccessProjectById(
+      auth.user,
+      existingMonitor.projectId,
+    );
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to delete this monitor",
+        },
+        { status: 403 }
+      );
+    }
+
+    const deletedCounts = await runWithOptionalTransaction(async (session) => {
+      const sessionOption = session ? { session } : undefined;
+      const monitor = await Monitor.findById(id, null, sessionOption);
 
       if (!monitor) {
         throw new Error("MONITOR_NOT_FOUND");
       }
 
-      const incidents = await Incident.find({monitorId: id,}).select("_id").session(session!).lean();
+      const incidents = await Incident.find({ monitorId: id }, null, sessionOption)
+        .select("_id")
+        .lean();
 
-      const incidentIds = incidents.map(
-        (incident) => incident._id
-      );
+      const incidentIds = incidents.map((incident) => incident._id);
 
-      // 2. Delete incident histories
       const historyResult = await IncidentHistory.deleteMany(
         {
           incidentId: { $in: incidentIds },
         },
-        { session }
+        sessionOption,
       );
 
-      deletedCounts.incidentHistories =
-        historyResult.deletedCount;
-
-      // 3. Delete incidents
       const incidentResult = await Incident.deleteMany(
         { monitorId: id },
-        { session }
+        sessionOption,
       );
 
-      deletedCounts.incidents =
-        incidentResult.deletedCount;
-
-      // 4. Delete check results
       const checkResult = await CheckResult.deleteMany(
         { monitorId: id },
-        { session }
+        sessionOption,
       );
 
-      deletedCounts.checkResults =
-        checkResult.deletedCount;
+      await Monitor.findByIdAndDelete(id, sessionOption);
 
-      // 5. Delete monitor
-      await Monitor.findByIdAndDelete(id).session(session!);
+      return {
+        checkResults: checkResult.deletedCount,
+        incidents: incidentResult.deletedCount,
+        incidentHistories: historyResult.deletedCount,
+      };
     });
 
     return NextResponse.json(
@@ -436,9 +491,5 @@ export async function DELETE(_request: Request,{ params }: RouteContext) {
       },
       { status: 500 }
     );
-  } finally {
-    if (session) {
-      await session.endSession();
-    }
   }
 }

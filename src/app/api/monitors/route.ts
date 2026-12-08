@@ -1,14 +1,41 @@
 import connectDB from "@/lib/db";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth/guards";
+import { parseJsonRequest } from "@/lib/auth/route-helpers";
+import {
+  canAccessProject,
+  getAccessibleProjectIds,
+} from "@/lib/auth/scoping";
 import { Project, Monitor } from "@/models";
-
 
 export async function GET() {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
-    const monitors = await Monitor.find()
+    const accessibleProjectIds = await getAccessibleProjectIds(auth.user);
+    if (accessibleProjectIds !== null && accessibleProjectIds.length === 0) {
+      return NextResponse.json(
+        {
+          success: true,
+          count: 0,
+          data: [],
+        },
+        { status: 200 },
+      );
+    }
+
+    const filter =
+      accessibleProjectIds === null
+        ? {}
+        : { projectId: { $in: accessibleProjectIds } };
+
+    const monitors = await Monitor.find(filter)
       .populate("projectId", "name slug")
       .sort({ createdAt: -1 })
       .lean();
@@ -37,8 +64,30 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
-    const body = await request.json();
+
+    const bodyResult = await parseJsonRequest(request);
+    if (!bodyResult.ok) {
+      return bodyResult.response;
+    }
+
+    if (
+      !bodyResult.data ||
+      typeof bodyResult.data !== "object" ||
+      Array.isArray(bodyResult.data)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Invalid request body." },
+        { status: 400 },
+      );
+    }
+
+    const body = bodyResult.data as Record<string, unknown>;
 
     const {
       projectId,
@@ -50,7 +99,16 @@ export async function POST(request: NextRequest) {
       expectedStatusCodes = [200],
     } = body;
 
-    if (!projectId || !name || !url || !type) {
+    if (
+      typeof projectId !== "string" ||
+      typeof name !== "string" ||
+      typeof url !== "string" ||
+      typeof type !== "string" ||
+      !projectId ||
+      !name ||
+      !url ||
+      !type
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -112,7 +170,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!["website", "api"].includes(type)) {
+    const allowedTypes = ["website", "api"] as const;
+    const validatedType = allowedTypes.find((t) => t === type);
+
+    if (!validatedType) {
       return NextResponse.json(
         {
           success: false,
@@ -124,7 +185,11 @@ export async function POST(request: NextRequest) {
 
     const allowedIntervals = [300, 600, 900, 1200, 1500, 1800];
 
-    if (!Number.isInteger(interval) ||!allowedIntervals.includes(interval)) {
+    if (
+      typeof interval !== "number" ||
+      !Number.isInteger(interval) ||
+      !allowedIntervals.includes(interval)
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -134,8 +199,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    
-    if (!Number.isInteger(timeout) ||timeout < 1000 ||timeout > 30000) {
+    if (
+      typeof timeout !== "number" ||
+      !Number.isInteger(timeout) ||
+      timeout < 1000 ||
+      timeout > 30000
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -167,7 +236,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const uniqueStatusCodes = [...new Set(expectedStatusCodes)];
+    const uniqueStatusCodes = [...new Set(expectedStatusCodes as number[])];
 
     
     const project = await Project.findById(projectId);
@@ -179,6 +248,16 @@ export async function POST(request: NextRequest) {
           message: "Project not found.",
         },
         { status: 404 }
+      );
+    }
+
+    if (!canAccessProject(auth.user, project)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to add monitors to this project.",
+        },
+        { status: 403 }
       );
     }
 
@@ -194,10 +273,10 @@ export async function POST(request: NextRequest) {
 
     
     const monitor = await Monitor.create({
-      projectId,
+      projectId: new mongoose.Types.ObjectId(projectId),
       name: monitorName,
       url: parsedUrl.toString(),
-      type,
+      type: validatedType,
       interval,
       timeout,
       expectedStatusCodes: uniqueStatusCodes,

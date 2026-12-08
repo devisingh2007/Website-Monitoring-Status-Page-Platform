@@ -1,14 +1,52 @@
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
+import connectDB from "@/lib/db";
+import { requireAuth } from "@/lib/auth/guards";
+import { canAccessProjectById } from "@/lib/auth/scoping";
 import {
   MonitorCheckError,
   runMonitorCheck,
 } from "@/lib/monitoring/run-monitor-check";
+import { Monitor } from "@/models";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const { id } = await params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid monitor ID" },
+        { status: 400 },
+      );
+    }
+
+    await connectDB();
+
+    const monitor = await Monitor.findById(id).select("projectId").lean();
+    if (!monitor) {
+      return NextResponse.json(
+        { success: false, message: "Monitor not found" },
+        { status: 404 },
+      );
+    }
+
+    const hasAccess = await canAccessProjectById(auth.user, monitor.projectId);
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to check this monitor",
+        },
+        { status: 403 },
+      );
+    }
 
     const result = await runMonitorCheck(id);
     return NextResponse.json({
