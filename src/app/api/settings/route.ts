@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAdmin } from "@/lib/auth/guards";
 import connectDB from "@/lib/db";
 import { Settings } from "@/models";
 import { SETTINGS_ID } from "@/models/Settings";
@@ -120,6 +121,11 @@ async function getOrCreateSettings() {
 
 export async function GET() {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
     const settings = await getOrCreateSettings();
 
@@ -148,6 +154,11 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     let rawBody: unknown;

@@ -5,9 +5,10 @@ export async function GET() {
     await connectDB();
     return Response.json({ ok: true, message: "DB connected" });
   } catch (error) {
+    console.error("DB Healthcheck Error:", error);
     return Response.json(
-      { ok: false, error: String(error) },
-      { status: 500 }
+      { ok: false, message: "Database connection failed" },
+      { status: 500 },
     );
   }
 }

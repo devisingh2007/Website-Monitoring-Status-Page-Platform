@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import connectDB  from "@/lib/db";
+import { requireAdmin } from "@/lib/auth/guards";
+import connectDB from "@/lib/db";
 
 import {
   Project,
@@ -11,6 +12,11 @@ import {
 
 export async function GET() {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const models = {
