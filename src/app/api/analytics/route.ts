@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
+import { requireAuth } from "@/lib/auth/guards";
+import {
+  checkMonitorAccess,
+  getProjectScopeFilter,
+} from "@/lib/auth/scoping";
 import { CheckResult, Incident, Monitor, Project } from "@/models";
 import type { AnalyticsRange } from "@/types/analytics";
 
@@ -63,6 +68,11 @@ function buildTimeBuckets(range: AnalyticsRange, now: Date): Date[] {
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireAuth();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     await connectDB();
 
     const { searchParams } = new URL(request.url);
@@ -91,14 +101,69 @@ export async function GET(request: Request) {
       );
     }
 
-    const [projects, allMonitorsRaw] = await Promise.all([
-      Project.find().select("_id name slug").sort({ name: 1 }).lean(),
-      Monitor.find()
-        .populate("projectId", "name")
-        .select("_id name url type status projectId lastResponseTime lastCheckedAt")
-        .sort({ name: 1 })
-        .lean<PopulatedMonitor[]>(),
-    ]);
+    const projects = await Project.find(getProjectScopeFilter(auth.user))
+      .select("_id name slug")
+      .sort({ name: 1 })
+      .lean();
+
+    if (
+      projectIdParam &&
+      projectIdParam !== "all" &&
+      !projects.some((project) => project._id.toString() === projectIdParam)
+    ) {
+      const projectExists = await Project.exists({ _id: projectIdParam });
+      return NextResponse.json(
+        {
+          success: false,
+          message: projectExists
+            ? "Forbidden: You do not have access to this project's analytics"
+            : "Project not found",
+        },
+        { status: projectExists ? 403 : 404 },
+      );
+    }
+
+    const accessibleProjectIds =
+      auth.user.role === "admin" ? null : projects.map((project) => project._id);
+
+    const allMonitorsRaw =
+      accessibleProjectIds !== null && accessibleProjectIds.length === 0
+        ? []
+        : await Monitor.find(
+            accessibleProjectIds === null
+              ? {}
+              : { projectId: { $in: accessibleProjectIds } },
+          )
+            .populate("projectId", "name")
+            .select(
+              "_id name url type status projectId lastResponseTime lastCheckedAt",
+            )
+            .sort({ name: 1 })
+            .lean<PopulatedMonitor[]>();
+
+    if (
+      monitorIdParam &&
+      monitorIdParam !== "all" &&
+      !allMonitorsRaw.some((monitor) => monitor._id.toString() === monitorIdParam)
+    ) {
+      const access = await checkMonitorAccess(auth.user, monitorIdParam);
+      if (!access.exists) {
+        return NextResponse.json(
+          { success: false, message: "Monitor not found" },
+          { status: 404 },
+        );
+      }
+      if (!access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Forbidden: You do not have access to this monitor's analytics",
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     const normalizedMonitors = allMonitorsRaw.map((m) => {
       const populatedProject =
