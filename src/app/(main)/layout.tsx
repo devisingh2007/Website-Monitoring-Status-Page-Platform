@@ -14,6 +14,10 @@ async function AuthenticatedShell({
     redirect("/login");
   }
 
+  if (user.role === "admin") {
+    redirect("/admin");
+  }
+
   return <DashboardLayout user={user}>{children}</DashboardLayout>;
 }
 

@@ -1,10 +1,27 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/guards";
 
 export const metadata: Metadata = {
   title: "Account Access",
 };
+
+async function RedirectIfAuthenticated({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await getCurrentUser();
+
+  if (user) {
+    redirect(user.role === "admin" ? "/admin" : "/dashboard");
+  }
+
+  return <>{children}</>;
+}
 
 export default function AuthLayout({
   children,
@@ -39,7 +56,15 @@ export default function AuthLayout({
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          {children}
+          <Suspense
+            fallback={
+              <div className="flex min-h-48 items-center justify-center text-sm text-slate-500">
+                Loading...
+              </div>
+            }
+          >
+            <RedirectIfAuthenticated>{children}</RedirectIfAuthenticated>
+          </Suspense>
         </div>
       </div>
     </div>

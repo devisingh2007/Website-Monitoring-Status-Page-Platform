@@ -39,7 +39,6 @@ export default function DashboardLayout({
             />
           ) : (
             <Sidebar
-              userRole={user.role}
               collapsed={desktopSidebarCollapsed}
               onToggle={() =>
                 setDesktopSidebarCollapsed((collapsed) => !collapsed)
@@ -81,7 +80,7 @@ export default function DashboardLayout({
               {panel === "admin" ? (
                 <AdminSidebar />
               ) : (
-                <Sidebar userRole={user.role} />
+                <Sidebar />
               )}
             </Suspense>
 
