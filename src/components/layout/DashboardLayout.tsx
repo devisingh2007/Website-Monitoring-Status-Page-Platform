@@ -3,17 +3,20 @@
 import { useState, Suspense } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
 import Sidebar from "./Sidebar";
+import AdminSidebar from "./AdminSidebar";
 import Navbar from "./Navbar";
 import { X } from "lucide-react";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
   user: AuthenticatedUser;
+  panel?: "client" | "admin";
 }
 
 export default function DashboardLayout({
   children,
   user,
+  panel = "client",
 }: DashboardLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
@@ -27,11 +30,22 @@ export default function DashboardLayout({
             <div className="h-dvh w-70 bg-white" />
           }
         >
-          <Sidebar
-            userRole={user.role}
-            collapsed={desktopSidebarCollapsed}
-            onToggle={() => setDesktopSidebarCollapsed((collapsed) => !collapsed)}
-          />
+          {panel === "admin" ? (
+            <AdminSidebar
+              collapsed={desktopSidebarCollapsed}
+              onToggle={() =>
+                setDesktopSidebarCollapsed((collapsed) => !collapsed)
+              }
+            />
+          ) : (
+            <Sidebar
+              userRole={user.role}
+              collapsed={desktopSidebarCollapsed}
+              onToggle={() =>
+                setDesktopSidebarCollapsed((collapsed) => !collapsed)
+              }
+            />
+          )}
         </Suspense>
       </div>
 
@@ -64,7 +78,11 @@ export default function DashboardLayout({
                 <div className="h-full w-full bg-white" />
               }
             >
-              <Sidebar userRole={user.role} />
+              {panel === "admin" ? (
+                <AdminSidebar />
+              ) : (
+                <Sidebar userRole={user.role} />
+              )}
             </Suspense>
 
           </div>

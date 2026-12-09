@@ -31,6 +31,12 @@ const pageTitles: Record<string, string> = {
   "/history": "Check History",
   "/profile": "Account & Security",
   "/settings": "Settings",
+  "/admin": "Admin Overview",
+  "/admin/users": "Users & Clients",
+  "/admin/projects": "All Projects",
+  "/admin/monitors": "All Monitors",
+  "/admin/settings": "Global Settings",
+  "/admin/profile": "Admin Account & Security",
 };
 
 function getInitials(name: string): string {
@@ -82,18 +88,25 @@ export default function Navbar({ onMenuClick, user }: NavbarProps) {
 
   const pageTitle =
     pageTitles[pathname] ||
-    (pathname.startsWith("/monitors/")
-      ? "Monitor Details"
-      : pathname.startsWith("/projects/")
-        ? "Project Details"
-        : pathname.startsWith("/incidents/")
-          ? "Incident Details"
-          : pathname.startsWith("/analytics/")
-            ? "Analytics"
-            : "Overview");
+    (pathname.startsWith("/admin/users/")
+      ? "User Details"
+      : pathname.startsWith("/admin/")
+        ? "Admin Panel"
+        : pathname.startsWith("/monitors/")
+          ? "Monitor Details"
+          : pathname.startsWith("/projects/")
+            ? "Project Details"
+            : pathname.startsWith("/incidents/")
+              ? "Incident Details"
+              : pathname.startsWith("/analytics/")
+                ? "Analytics"
+                : "Overview");
 
   const initials = getInitials(user.name);
   const roleLabel = user.role === "admin" ? "Admin" : "Client";
+  const profileHref = user.role === "admin" ? "/admin/profile" : "/profile";
+  const bellHref =
+    user.role === "admin" ? "/admin/monitors?status=down" : "/incidents";
 
   return (
     <header className="sticky top-0 z-30 flex h-[70px] w-full items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
@@ -122,8 +135,10 @@ export default function Navbar({ onMenuClick, user }: NavbarProps) {
       {/* Right Section */}
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         <Link
-          href="/incidents"
-          aria-label="View incidents"
+          href={bellHref}
+          aria-label={
+            user.role === "admin" ? "View down monitors" : "View incidents"
+          }
           className="relative shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
         >
           <Bell size={20} />
@@ -185,7 +200,7 @@ export default function Navbar({ onMenuClick, user }: NavbarProps) {
 
               <div className="py-1">
                 <Link
-                  href="/profile"
+                  href={profileHref}
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
                 >
