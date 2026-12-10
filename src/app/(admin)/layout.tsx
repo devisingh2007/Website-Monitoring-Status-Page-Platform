@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import DashboardLayout from "@/components/layout/DashboardLayout";
+import AdminDashboardLayout from "@/components/layout/AdminDashboardLayout";
+import DashboardSkeleton from "@/components/layout/DashboardSkeleton";
 import { getCurrentUser } from "@/lib/auth/guards";
 
 async function AuthenticatedAdminShell({
@@ -18,11 +19,7 @@ async function AuthenticatedAdminShell({
     redirect("/dashboard");
   }
 
-  return (
-    <DashboardLayout user={user} panel="admin">
-      {children}
-    </DashboardLayout>
-  );
+  return <AdminDashboardLayout user={user}>{children}</AdminDashboardLayout>;
 }
 
 export default function AdminLayout({
@@ -31,13 +28,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-slate-50 text-sm text-slate-500">
-          Loading admin console...
-        </div>
-      }
-    >
+    <Suspense fallback={<DashboardSkeleton label="Loading admin console..." />}>
       <AuthenticatedAdminShell>{children}</AuthenticatedAdminShell>
     </Suspense>
   );

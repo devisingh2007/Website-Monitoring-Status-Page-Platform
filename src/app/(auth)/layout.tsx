@@ -41,7 +41,7 @@ export default function AuthLayout({
                 src="/ArgusSiteSentinel-logo.png"
                 alt="ArgusSiteSentinel logo"
                 fill
-                priority
+                loading="eager"
                 sizes="44px"
                 className="object-contain"
               />

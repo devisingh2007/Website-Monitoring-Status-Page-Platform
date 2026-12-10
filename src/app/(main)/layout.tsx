@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import DashboardLayout from "@/components/layout/DashboardLayout";
+import ClientDashboardLayout from "@/components/layout/ClientDashboardLayout";
+import DashboardSkeleton from "@/components/layout/DashboardSkeleton";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { getOpenIncidentCount } from "@/lib/queries/incidents";
 
 async function AuthenticatedShell({
   children,
@@ -18,7 +20,16 @@ async function AuthenticatedShell({
     redirect("/admin");
   }
 
-  return <DashboardLayout user={user}>{children}</DashboardLayout>;
+  const openIncidentCount = await getOpenIncidentCount(user);
+
+  return (
+    <ClientDashboardLayout
+      user={user}
+      initialOpenIncidentCount={openIncidentCount}
+    >
+      {children}
+    </ClientDashboardLayout>
+  );
 }
 
 export default function Layout({
@@ -27,13 +38,7 @@ export default function Layout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-slate-50 text-sm text-slate-500">
-          Loading workspace...
-        </div>
-      }
-    >
+    <Suspense fallback={<DashboardSkeleton label="Loading workspace..." />}>
       <AuthenticatedShell>{children}</AuthenticatedShell>
     </Suspense>
   );

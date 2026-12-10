@@ -1,7 +1,9 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guards";
 import connectDB from "@/lib/db";
+import { getWorkspaceSettingsPayload } from "@/lib/queries/settings";
 import { Settings } from "@/models";
 import { SETTINGS_ID } from "@/models/Settings";
 
@@ -102,23 +104,6 @@ const updateSettingsSchema = z
     }
   });
 
-async function getOrCreateSettings() {
-  const existing = await Settings.findById(SETTINGS_ID).lean();
-  if (existing) return existing;
-
-  try {
-    const created = await Settings.create({ _id: SETTINGS_ID });
-    return created.toObject();
-  } catch (error) {
-    const mongoError = error as { code?: number };
-    if (mongoError.code === 11000) {
-      const retry = await Settings.findById(SETTINGS_ID).lean();
-      if (retry) return retry;
-    }
-    throw error;
-  }
-}
-
 export async function GET() {
   try {
     const auth = await requireAdmin();
@@ -126,21 +111,17 @@ export async function GET() {
       return auth.response;
     }
 
-    await connectDB();
-    const settings = await getOrCreateSettings();
+    const payload = await getWorkspaceSettingsPayload();
 
     return NextResponse.json(
       {
         success: true,
-        data: settings,
-        system: {
-          dbConnected: true,
-          cronConfigured: Boolean(process.env.CRON_SECRET),
-        },
+        ...payload,
       },
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Settings Error:", error);
     return NextResponse.json(
       {

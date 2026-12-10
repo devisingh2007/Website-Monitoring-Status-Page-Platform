@@ -1,6 +1,7 @@
+import { cache } from "react";
 import mongoose, { type Types } from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
-import { Monitor, Project } from "@/models";
+import { Monitor, Project, type UserRole } from "@/models";
 
 export function getProjectScopeFilter(
   user: AuthenticatedUser,
@@ -12,41 +13,53 @@ export function getProjectScopeFilter(
   return { userId: new mongoose.Types.ObjectId(user.id) };
 }
 
+const getAccessibleProjectIdsCached = cache(
+  async (userId: string, role: UserRole): Promise<Types.ObjectId[] | null> => {
+    if (role === "admin") {
+      return null;
+    }
+
+    const projects = await Project.find({
+      userId: new mongoose.Types.ObjectId(userId),
+    })
+      .select("_id")
+      .lean();
+
+    return projects.map((project) => project._id);
+  },
+);
+
 export async function getAccessibleProjectIds(
   user: AuthenticatedUser,
 ): Promise<Types.ObjectId[] | null> {
-  if (user.role === "admin") {
-    return null;
-  }
-
-  const projects = await Project.find({
-    userId: new mongoose.Types.ObjectId(user.id),
-  })
-    .select("_id")
-    .lean();
-
-  return projects.map((project) => project._id);
+  return getAccessibleProjectIdsCached(user.id, user.role);
 }
+
+const getAccessibleMonitorIdsCached = cache(
+  async (userId: string, role: UserRole): Promise<Types.ObjectId[] | null> => {
+    const projectIds = await getAccessibleProjectIdsCached(userId, role);
+    if (projectIds === null) {
+      return null;
+    }
+
+    if (projectIds.length === 0) {
+      return [];
+    }
+
+    const monitors = await Monitor.find({
+      projectId: { $in: projectIds },
+    })
+      .select("_id")
+      .lean();
+
+    return monitors.map((monitor) => monitor._id);
+  },
+);
 
 export async function getAccessibleMonitorIds(
   user: AuthenticatedUser,
 ): Promise<Types.ObjectId[] | null> {
-  const projectIds = await getAccessibleProjectIds(user);
-  if (projectIds === null) {
-    return null;
-  }
-
-  if (projectIds.length === 0) {
-    return [];
-  }
-
-  const monitors = await Monitor.find({
-    projectId: { $in: projectIds },
-  })
-    .select("_id")
-    .lean();
-
-  return monitors.map((monitor) => monitor._id);
+  return getAccessibleMonitorIdsCached(user.id, user.role);
 }
 
 export function canAccessProject(
@@ -60,24 +73,34 @@ export function canAccessProject(
   return Boolean(project.userId && project.userId.toString() === user.id);
 }
 
+const canAccessProjectByIdCached = cache(
+  async (
+    userId: string,
+    role: UserRole,
+    projectId: string,
+  ): Promise<boolean> => {
+    if (role === "admin") {
+      return true;
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+      return false;
+    }
+
+    const owned = await Project.exists({
+      _id: projectId,
+      userId: new mongoose.Types.ObjectId(userId),
+    });
+
+    return Boolean(owned);
+  },
+);
+
 export async function canAccessProjectById(
   user: AuthenticatedUser,
   projectId: Types.ObjectId | string,
 ): Promise<boolean> {
-  if (user.role === "admin") {
-    return true;
-  }
-
-  if (!mongoose.Types.ObjectId.isValid(projectId.toString())) {
-    return false;
-  }
-
-  const owned = await Project.exists({
-    _id: projectId,
-    userId: new mongoose.Types.ObjectId(user.id),
-  });
-
-  return Boolean(owned);
+  return canAccessProjectByIdCached(user.id, user.role, projectId.toString());
 }
 
 export async function checkMonitorAccess(

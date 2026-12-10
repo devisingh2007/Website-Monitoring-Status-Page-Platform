@@ -17,40 +17,22 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
-
-type SupportedTimezone =
-  | "Asia/Kolkata"
-  | "UTC"
-  | "America/New_York"
-  | "Europe/London"
-  | "Asia/Singapore";
-
-interface WorkspaceSettings {
-  workspaceName: string;
-  timezone: SupportedTimezone;
-  defaultInterval: number;
-  defaultTimeout: number;
-  defaultExpectedStatusCodes: number[];
-  failureThreshold: number;
-  responseTimeThresholdMs: number | null;
-  retentionDays: number;
-  emailAlertsEnabled: boolean;
-  alertEmail: string;
-  notifyOnDown: boolean;
-  notifyOnRecovery: boolean;
-  maintenanceMode: boolean;
-  maintenanceMessage: string;
-  updatedAt?: string;
-}
+import type {
+  SettingsSystemInfo,
+  SupportedTimezone,
+  WorkspaceSettings,
+} from "@/lib/settings-types";
 
 interface SettingsApiResponse {
   success: boolean;
   message?: string;
   data: WorkspaceSettings;
-  system?: {
-    dbConnected: boolean;
-    cronConfigured: boolean;
-  };
+  system?: SettingsSystemInfo;
+}
+
+interface WorkspaceSettingsPanelProps {
+  initialData?: WorkspaceSettings;
+  initialSystem?: SettingsSystemInfo;
 }
 
 const DEFAULT_SETTINGS: WorkspaceSettings = {
@@ -103,16 +85,32 @@ const TIMEZONE_OPTIONS: Array<{ label: string; value: SupportedTimezone }> = [
   { label: "Singapore (Asia/Singapore)", value: "Asia/Singapore" },
 ];
 
-export default function WorkspaceSettingsPanel() {
-  const [form, setForm] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
-  const [statusCodesInput, setStatusCodesInput] = useState("200");
-  const [thresholdInput, setThresholdInput] = useState("2000");
-  const [systemStatus, setSystemStatus] = useState({
-    dbConnected: true,
-    cronConfigured: false,
+export default function WorkspaceSettingsPanel({
+  initialData,
+  initialSystem,
+}: WorkspaceSettingsPanelProps) {
+  const [form, setForm] = useState<WorkspaceSettings>(
+    () => initialData ?? DEFAULT_SETTINGS,
+  );
+  const [statusCodesInput, setStatusCodesInput] = useState(() =>
+    (initialData?.defaultExpectedStatusCodes ?? [200]).join(", "),
+  );
+  const [thresholdInput, setThresholdInput] = useState(() => {
+    const threshold =
+      initialData !== undefined
+        ? initialData.responseTimeThresholdMs
+        : DEFAULT_SETTINGS.responseTimeThresholdMs;
+    return threshold !== null ? String(threshold) : "";
   });
+  const [systemStatus, setSystemStatus] = useState<SettingsSystemInfo>(
+    () =>
+      initialSystem ?? {
+        dbConnected: true,
+        cronConfigured: false,
+      },
+  );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialData);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -134,6 +132,10 @@ export default function WorkspaceSettingsPanel() {
   }, []);
 
   useEffect(() => {
+    if (initialData && refreshKey === 0) {
+      return;
+    }
+
     const controller = new AbortController();
     let isCurrent = true;
 
@@ -167,7 +169,7 @@ export default function WorkspaceSettingsPanel() {
       isCurrent = false;
       controller.abort();
     };
-  }, [applyLoadedSettings, refreshKey]);
+  }, [applyLoadedSettings, initialData, refreshKey]);
 
   function handleReload() {
     setLoading(true);

@@ -4,7 +4,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   BarChart3,
@@ -45,48 +44,15 @@ const navigation = [
 interface SidebarProps {
   collapsed?: boolean;
   onToggle?: () => void;
+  openIncidentCount?: number;
 }
 
 export default function Sidebar({
   collapsed = false,
   onToggle,
+  openIncidentCount = 0,
 }: SidebarProps) {
   const pathname = usePathname();
-  const [openIncidentCount, setOpenIncidentCount] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let isCurrent = true;
-
-    Promise.all(
-      ["investigating", "identified", "monitoring"].map(async (status) => {
-        const response = await fetch(
-          `/api/incidents?status=${status}&page=1&limit=1`,
-          { cache: "no-store", signal: controller.signal }
-        );
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          throw new Error(result.message || "Failed to load incidents");
-        }
-
-        return result.pagination.total as number;
-      })
-    )
-      .then((counts) => {
-        if (isCurrent) {
-          setOpenIncidentCount(counts.reduce((total, count) => total + count, 0));
-        }
-      })
-      .catch(() => {
-        if (isCurrent) setOpenIncidentCount(0);
-      });
-
-    return () => {
-      isCurrent = false;
-      controller.abort();
-    };
-  }, [pathname]);
 
   return (
     <aside className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[min(280px,85vw)] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ${collapsed ? "lg:w-20" : "lg:w-70"}`}>
@@ -102,7 +68,7 @@ export default function Sidebar({
               src="/ArgusSiteSentinel-logo.png"
               alt="ArgusSiteSentinel logo"
               fill
-              priority
+              loading="eager"
               sizes="44px"
               className="object-contain"
             />

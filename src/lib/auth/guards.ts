@@ -1,3 +1,4 @@
+import { cache } from "react";
 import mongoose from "mongoose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -17,37 +18,42 @@ export type AuthGuardResult =
   | { ok: true; user: AuthenticatedUser }
   | { ok: false; response: NextResponse };
 
-export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+/**
+ * Resolves and caches the current authenticated user for the duration of a server request.
+ */
+export const getCurrentUser = cache(
+  async function getCurrentUser(): Promise<AuthenticatedUser | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
 
-  const payload = await verifySessionToken(token);
-  if (!payload || !mongoose.Types.ObjectId.isValid(payload.sub)) {
-    return null;
-  }
+    const payload = await verifySessionToken(token);
+    if (!payload || !mongoose.Types.ObjectId.isValid(payload.sub)) {
+      return null;
+    }
 
-  await connectDB();
+    await connectDB();
 
-  const user = await User.findById(payload.sub)
-    .select("name email role isActive tokenVersion")
-    .lean();
+    const user = await User.findById(payload.sub)
+      .select("name email role isActive tokenVersion")
+      .lean();
 
-  if (
-    !user ||
-    !user.isActive ||
-    (user.tokenVersion ?? 0) !== payload.tokenVersion
-  ) {
-    return null;
-  }
+    if (
+      !user ||
+      !user.isActive ||
+      (user.tokenVersion ?? 0) !== payload.tokenVersion
+    ) {
+      return null;
+    }
 
-  return {
-    id: user._id.toString(),
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isActive: user.isActive,
-  };
-}
+    return {
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+    };
+  },
+);
 
 export async function requireAuth(): Promise<AuthGuardResult> {
   const user = await getCurrentUser();

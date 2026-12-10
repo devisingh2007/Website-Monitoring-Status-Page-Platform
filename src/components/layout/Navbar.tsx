@@ -55,6 +55,8 @@ export default function Navbar({ onMenuClick, user }: NavbarProps) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
+    if (!menuOpen) return;
+
     function handleOutsideClick(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
@@ -73,7 +75,7 @@ export default function Navbar({ onMenuClick, user }: NavbarProps) {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [menuOpen]);
 
   async function handleLogout() {
     try {

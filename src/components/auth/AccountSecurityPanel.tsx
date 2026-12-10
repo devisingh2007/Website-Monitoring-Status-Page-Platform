@@ -15,12 +15,16 @@ import {
   User as UserIcon,
 } from "lucide-react";
 
-interface UserProfile {
+export interface UserProfile {
   id: string;
   name: string;
   email: string;
   role: "admin" | "client";
   isActive: boolean;
+}
+
+interface AccountSecurityPanelProps {
+  initialProfile?: UserProfile;
 }
 
 interface MeResponse {
@@ -35,14 +39,18 @@ interface ApiActionResponse {
   data?: UserProfile;
 }
 
-export default function AccountSecurityPanel() {
+export default function AccountSecurityPanel({
+  initialProfile,
+}: AccountSecurityPanelProps) {
   const router = useRouter();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialProfile);
   const [loadError, setLoadError] = useState("");
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(
+    () => initialProfile ?? null,
+  );
 
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => initialProfile?.name ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
@@ -56,6 +64,10 @@ export default function AccountSecurityPanel() {
   const [passwordError, setPasswordError] = useState("");
 
   useEffect(() => {
+    if (initialProfile) {
+      return;
+    }
+
     const controller = new AbortController();
     let isCurrent = true;
 
@@ -91,7 +103,7 @@ export default function AccountSecurityPanel() {
       isCurrent = false;
       controller.abort();
     };
-  }, []);
+  }, [initialProfile]);
 
   async function handleProfileSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -177,7 +189,6 @@ export default function AccountSecurityPanel() {
         result.message ||
           "Password updated successfully. All other sessions have been signed out.",
       );
-      router.refresh();
     } catch (err) {
       setPasswordError(
         err instanceof Error ? err.message : "Failed to change password.",
