@@ -13,6 +13,7 @@ import {
   RefreshCw,
   RotateCcw,
 } from "lucide-react";
+import { buildAnalyticsHref } from "@/components/analytics/formatters";
 import type { AnalyticsData, AnalyticsRange } from "@/types/analytics";
 
 const ANALYTICS_TABS = [
@@ -110,10 +111,15 @@ export default function AnalyticsShell({
         {ANALYTICS_TABS.map((tab) => {
           const Icon = tab.icon;
           const active = pathname === tab.href;
+          const tabHref = buildAnalyticsHref(tab.href, {
+            range,
+            projectId,
+            monitorId,
+          });
           return (
             <Link
               key={tab.href}
-              href={tab.href}
+              href={tabHref}
               className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 active
                   ? "bg-blue-600 !text-white shadow-sm"

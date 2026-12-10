@@ -1,75 +1,124 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { buildAnalyticsHref } from "@/components/analytics/formatters";
 import type {
   AnalyticsApiResponse,
   AnalyticsData,
   AnalyticsRange,
 } from "@/types/analytics";
 
-export function useAnalyticsData() {
-  const [range, setRange] = useState<AnalyticsRange>("7d");
-  const [projectId, setProjectId] = useState("all");
-  const [monitorId, setMonitorId] = useState("all");
-  const [refreshKey, setRefreshKey] = useState(0);
+export interface AnalyticsInitialState {
+  initialData?: AnalyticsData | null;
+  initialRange?: AnalyticsRange;
+  initialProjectId?: string;
+  initialMonitorId?: string;
+  initialError?: string;
+}
 
-  const [data, setData] = useState<AnalyticsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+export function useAnalyticsData({
+  initialData = null,
+  initialRange = "7d",
+  initialProjectId = "all",
+  initialMonitorId = "all",
+  initialError = "",
+}: AnalyticsInitialState = {}) {
+  const pathname = usePathname();
+
+  const [range, setRange] = useState<AnalyticsRange>(initialRange);
+  const [projectId, setProjectId] = useState(initialProjectId);
+  const [monitorId, setMonitorId] = useState(initialMonitorId);
+  const [requestKey, setRequestKey] = useState(() =>
+    initialData !== null || Boolean(initialError) ? 0 : 1,
+  );
+
+  const [data, setData] = useState<AnalyticsData | null>(initialData);
+  const [loading, setLoading] = useState(
+    () => initialData === null && !initialError,
+  );
+  const [error, setError] = useState(initialError);
 
   useEffect(() => {
+    if (requestKey === 0) {
+      return;
+    }
+
     const controller = new AbortController();
-    let isCurrent = true;
 
     const query = new URLSearchParams({ range });
     if (projectId !== "all") query.set("projectId", projectId);
     if (monitorId !== "all") query.set("monitorId", monitorId);
 
-    fetch(`/api/analytics?${query.toString()}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (res) => {
+    async function loadAnalytics() {
+      try {
+        const res = await fetch(`/api/analytics?${query.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
         const result = (await res.json()) as AnalyticsApiResponse;
         if (!res.ok || !result.success || !result.data) {
           throw new Error(result.message || "Failed to load analytics");
         }
-        return result.data;
-      })
-      .then((payload) => {
-        if (!isCurrent) return;
-        setData(payload);
+
+        setData(result.data);
         setError("");
-      })
-      .catch((err: unknown) => {
-        if (!isCurrent) return;
-        if (err instanceof Error && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Failed to load analytics");
-      })
-      .finally(() => {
-        if (isCurrent) setLoading(false);
-      });
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        setError(
+          err instanceof Error ? err.message : "Failed to load analytics",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadAnalytics();
 
     return () => {
-      isCurrent = false;
       controller.abort();
     };
-  }, [range, projectId, monitorId, refreshKey]);
+  }, [monitorId, projectId, range, requestKey]);
+
+  const syncUrlFilters = (
+    nextRange: AnalyticsRange,
+    nextProjectId: string,
+    nextMonitorId: string,
+  ) => {
+    if (typeof window === "undefined") return;
+    const nextHref = buildAnalyticsHref(pathname, {
+      range: nextRange,
+      projectId: nextProjectId,
+      monitorId: nextMonitorId,
+    });
+    window.history.replaceState(null, "", nextHref);
+  };
 
   const changeRange = (nextRange: AnalyticsRange) => {
     setLoading(true);
     setRange(nextRange);
+    setRequestKey((k) => k + 1);
+    syncUrlFilters(nextRange, projectId, monitorId);
   };
 
   const changeProject = (nextProjectId: string) => {
     setLoading(true);
     setProjectId(nextProjectId);
     setMonitorId("all");
+    setRequestKey((k) => k + 1);
+    syncUrlFilters(range, nextProjectId, "all");
   };
 
   const changeMonitor = (nextMonitorId: string) => {
     setLoading(true);
     setMonitorId(nextMonitorId);
+    setRequestKey((k) => k + 1);
+    syncUrlFilters(range, projectId, nextMonitorId);
   };
 
   const resetFilters = () => {
@@ -77,11 +126,13 @@ export function useAnalyticsData() {
     setRange("7d");
     setProjectId("all");
     setMonitorId("all");
+    setRequestKey((k) => k + 1);
+    syncUrlFilters("7d", "all", "all");
   };
 
   const refresh = () => {
     setLoading(true);
-    setRefreshKey((k) => k + 1);
+    setRequestKey((k) => k + 1);
   };
 
   return {

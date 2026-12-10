@@ -1,5 +1,23 @@
 import type { AnalyticsRange } from "@/types/analytics";
 
+export interface AnalyticsFilterState {
+  range: AnalyticsRange;
+  projectId: string;
+  monitorId: string;
+}
+
+export function buildAnalyticsHref(
+  basePath: string,
+  filters: AnalyticsFilterState,
+): string {
+  const params = new URLSearchParams();
+  if (filters.range !== "7d") params.set("range", filters.range);
+  if (filters.projectId !== "all") params.set("projectId", filters.projectId);
+  if (filters.monitorId !== "all") params.set("monitorId", filters.monitorId);
+  const query = params.toString();
+  return query ? `${basePath}?${query}` : basePath;
+}
+
 const BUCKET_24H_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
   minute: "2-digit",
