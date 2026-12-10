@@ -1,7 +1,7 @@
-
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -11,195 +11,131 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
+import type {
+  MonitorAnalyticsPayload,
+  MonitorAnalyticsRange,
+} from "@/lib/monitor-analytics-types";
 
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+const UptimeDonutChartCanvas = dynamic(
+  () => import("./UptimeDonutChartCanvas"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[260px] w-full animate-pulse rounded-xl bg-slate-100" />
+    ),
+  },
+);
 
-interface CheckResult {
-  _id: string;
-  monitorId: string;
-  status: "success" | "failure";
-  statusCode: number | null;
-  responseTime: number | null;
-  errorMessage: string;
-  checkedAt: string;
-}
-
-interface CheckHistoryResponse {
+interface MonitorAnalyticsApiResponse {
   success: boolean;
   message?: string;
-  pagination: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  };
-  data: CheckResult[];
+  data?: MonitorAnalyticsPayload;
 }
-
-type TimeRange = "24h" | "7d" | "30d";
 
 interface UptimeAnalyticsProps {
   monitorId: string;
+  initialAnalytics?: MonitorAnalyticsPayload;
 }
 
 export default function UptimeAnalytics({
   monitorId,
+  initialAnalytics,
 }: UptimeAnalyticsProps) {
-  const [checks, setChecks] = useState<CheckResult[]>([]);
-  const [timeRange, setTimeRange] = useState<TimeRange>("24h");
-  const [loading, setLoading] = useState(true);
+  const [analyticsData, setAnalyticsData] =
+    useState<MonitorAnalyticsPayload | null>(() => initialAnalytics ?? null);
+  const [timeRange, setTimeRange] = useState<MonitorAnalyticsRange>(
+    () => initialAnalytics?.range ?? "24h",
+  );
+  const [loading, setLoading] = useState(() => !initialAnalytics);
   const [error, setError] = useState("");
+  const [requestKey, setRequestKey] = useState(() => (initialAnalytics ? 0 : 1));
 
-  const fetchChecks = useCallback(async (signal?: AbortSignal) => {
-    try {
-      setLoading(true);
-      setError("");
+  useEffect(() => {
+    if (requestKey === 0) {
+      return;
+    }
 
-      const firstResponse = await fetch(
-        `/api/check-results?monitorId=${encodeURIComponent(monitorId)}&page=1&limit=100`,
-        {
-          cache: "no-store",
-          signal,
-        }
-      );
+    const controller = new AbortController();
 
-      if (!firstResponse.ok) {
-        throw new Error("Failed to fetch uptime records.");
-      }
-
-      const firstResult: CheckHistoryResponse =
-        await firstResponse.json();
-
-      if (!firstResult.success) {
-        throw new Error(
-          firstResult.message || "Failed to load uptime analytics."
-        );
-      }
-
-      let allChecks = [...firstResult.data];
-
-      for (
-        let page = 2;
-        page <= firstResult.pagination.totalPages;
-        page++
-      ) {
+    async function loadUptimeAnalytics() {
+      try {
         const response = await fetch(
-          `/api/check-results?monitorId=${encodeURIComponent(monitorId)}&page=${page}&limit=100`,
+          `/api/monitors/${encodeURIComponent(monitorId)}/analytics?range=${timeRange}`,
           {
             cache: "no-store",
-            signal,
-          }
+            signal: controller.signal,
+          },
         );
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch remaining records.");
-        }
+        const result = (await response.json()) as MonitorAnalyticsApiResponse;
 
-        const result: CheckHistoryResponse = await response.json();
-
-        if (!result.success) {
+        if (!response.ok || !result.success || !result.data) {
           throw new Error(
-            result.message || "Failed to load uptime analytics."
+            result.message || "Failed to load uptime analytics.",
           );
         }
 
-        allChecks = [...allChecks, ...result.data];
-      }
+        setAnalyticsData(result.data);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
 
-      setChecks(allChecks);
-    } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") {
-        return;
-      }
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong."
-      );
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
+        setError(
+          err instanceof Error ? err.message : "Something went wrong.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
-  }, [monitorId]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void fetchChecks(controller.signal);
+    void loadUptimeAnalytics();
 
     return () => controller.abort();
-  }, [fetchChecks]);
+  }, [monitorId, requestKey, timeRange]);
 
-  // Filter records by selected time range.
-  const filteredChecks = useMemo(() => {
-    const now = Date.now();
+  const handleRangeChange = (nextRange: MonitorAnalyticsRange) => {
+    if (nextRange === timeRange) {
+      return;
+    }
 
-    const hours = {
-      "24h": 24,
-      "7d": 24 * 7,
-      "30d": 24 * 30,
-    };
+    setTimeRange(nextRange);
+    setLoading(true);
+    setError("");
+    setRequestKey((prev) => prev + 1);
+  };
 
-    const cutoff = now - hours[timeRange] * 60 * 60 * 1000;
+  const handleRefresh = () => {
+    setLoading(true);
+    setError("");
+    setRequestKey((prev) => prev + 1);
+  };
 
-    return checks.filter((check) => {
-      const checkedAt = new Date(check.checkedAt).getTime();
+  const analytics = analyticsData?.uptime ?? {
+    total: 0,
+    successful: 0,
+    failed: 0,
+    uptime: 0,
+    downtime: 0,
+  };
 
-      return (
-        Number.isFinite(checkedAt) &&
-        checkedAt >= cutoff &&
-        checkedAt <= now
-      );
-    });
-  }, [checks, timeRange]);
-
-  // Calculate uptime and downtime.
-  const analytics = useMemo(() => {
-    const total = filteredChecks.length;
-
-    const successful = filteredChecks.filter(
-      (check) => check.status === "success"
-    ).length;
-
-    const failed = filteredChecks.filter(
-      (check) => check.status === "failure"
-    ).length;
-
-    const uptime =
-      total > 0 ? (successful / total) * 100 : 0;
-
-    const downtime =
-      total > 0 ? (failed / total) * 100 : 0;
-
-    return {
-      total,
-      successful,
-      failed,
-      uptime,
-      downtime,
-    };
-  }, [filteredChecks]);
-
-  const chartData = [
-    {
-      name: "Uptime",
-      value: analytics.successful,
-      color: "#16a34a",
-    },
-    {
-      name: "Downtime",
-      value: analytics.failed,
-      color: "#ef4444",
-    },
-  ];
+  const chartData = useMemo(
+    () => [
+      {
+        name: "Uptime",
+        value: analytics.successful,
+        color: "#16a34a",
+      },
+      {
+        name: "Downtime",
+        value: analytics.failed,
+        color: "#ef4444",
+      },
+    ],
+    [analytics.failed, analytics.successful],
+  );
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -221,7 +157,7 @@ export default function UptimeAnalytics({
 
         <button
           type="button"
-          onClick={() => void fetchChecks()}
+          onClick={handleRefresh}
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >
@@ -243,7 +179,7 @@ export default function UptimeAnalytics({
           <button
             key={option.value}
             type="button"
-            onClick={() => setTimeRange(option.value)}
+            onClick={() => handleRangeChange(option.value)}
             className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
               timeRange === option.value
                 ? "bg-blue-600 text-white"
@@ -326,33 +262,10 @@ export default function UptimeAnalytics({
             <div className="grid grid-cols-1 items-center gap-6 px-5 pb-6 lg:grid-cols-2">
               {/* Donut Chart */}
               <div className="relative h-[260px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={chartData}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={75}
-                      outerRadius={105}
-                      paddingAngle={analytics.failed > 0 ? 4 : 0}
-                      stroke="none"
-                    >
-                      {chartData.map((entry) => (
-                        <Cell
-                          key={entry.name}
-                          fill={entry.color}
-                        />
-                      ))}
-                    </Pie>
-
-                    <Tooltip
-                      formatter={(value, name) => [
-                        `${value} checks`,
-                        name,
-                      ]}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                <UptimeDonutChartCanvas
+                  chartData={chartData}
+                  hasFailures={analytics.failed > 0}
+                />
 
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-3xl font-bold text-slate-900">

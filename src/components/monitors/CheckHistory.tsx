@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -14,7 +14,16 @@ import {
   XCircle,
 } from "lucide-react";
 
-interface CheckResult {
+const CHECK_HISTORY_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+export interface MonitorCheckResult {
   _id: string;
   monitorId: string;
   status: "success" | "failure";
@@ -24,7 +33,7 @@ interface CheckResult {
   checkedAt: string;
 }
 
-interface Pagination {
+export interface CheckHistoryPagination {
   total: number;
   page: number;
   limit: number;
@@ -34,48 +43,60 @@ interface Pagination {
 interface CheckHistoryResponse {
   success: boolean;
   message?: string;
-  pagination: Pagination;
-  data: CheckResult[];
+  pagination: CheckHistoryPagination;
+  data: MonitorCheckResult[];
 }
 
 interface CheckHistoryProps {
   monitorId: string;
+  initialData?: {
+    data: MonitorCheckResult[];
+    pagination: CheckHistoryPagination;
+  };
 }
 
 export default function CheckHistory({
   monitorId,
+  initialData,
 }: CheckHistoryProps) {
-  const [checks, setChecks] = useState<CheckResult[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({
-    total: 0,
-    page: 1,
-    limit: 10,
-    totalPages: 0,
-  });
+  const [checks, setChecks] = useState<MonitorCheckResult[]>(
+    () => initialData?.data ?? [],
+  );
+  const [pagination, setPagination] = useState<CheckHistoryPagination>(
+    () =>
+      initialData?.pagination ?? {
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+      },
+  );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialData);
   const [error, setError] = useState("");
+  const [requestKey, setRequestKey] = useState(() => (initialData ? 0 : 1));
 
-  const fetchCheckHistory = useCallback(
-    async (page: number, signal?: AbortSignal) => {
+  useEffect(() => {
+    if (requestKey === 0) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function loadCheckHistory() {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await fetch(
-          `/api/check-results?monitorId=${monitorId}&page=${page}&limit=10`,
+          `/api/check-results?monitorId=${encodeURIComponent(monitorId)}&page=${pagination.page}&limit=10`,
           {
             cache: "no-store",
-            signal,
-          }
+            signal: controller.signal,
+          },
         );
 
         const result: CheckHistoryResponse = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Failed to fetch check history"
-          );
+          throw new Error(result.message || "Failed to fetch check history");
         }
 
         setChecks(result.data);
@@ -85,37 +106,24 @@ export default function CheckHistory({
           return;
         }
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong"
-        );
+        setError(err instanceof Error ? err.message : "Something went wrong");
       } finally {
-        if (!signal?.aborted) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
-    },
-    [monitorId]
-  );
+    }
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void fetchCheckHistory(pagination.page, controller.signal);
+    void loadCheckHistory();
 
     return () => controller.abort();
-  }, [fetchCheckHistory, pagination.page]);
+  }, [monitorId, pagination.page, requestKey]);
 
   const formatDate = (date: string) => {
-    return new Date(date).toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
+    const parsed = new Date(date);
+    return Number.isNaN(parsed.getTime())
+      ? date
+      : CHECK_HISTORY_DATE_FORMATTER.format(parsed);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -127,10 +135,19 @@ export default function CheckHistory({
       return;
     }
 
+    setLoading(true);
+    setError("");
     setPagination((prev) => ({
       ...prev,
       page: newPage,
     }));
+    setRequestKey((prev) => prev + 1);
+  };
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setError("");
+    setRequestKey((prev) => prev + 1);
   };
 
   return (
@@ -147,13 +164,13 @@ export default function CheckHistory({
           </div>
 
           <p className="mt-1 text-sm text-slate-500">
-            View your monitor's previous health checks.
+            View your monitor&apos;s previous health checks.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => fetchCheckHistory(pagination.page)}
+          onClick={handleRefresh}
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >

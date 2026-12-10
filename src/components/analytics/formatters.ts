@@ -1,5 +1,21 @@
 import type { AnalyticsRange } from "@/types/analytics";
 
+const BUCKET_24H_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const BUCKET_7D_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+});
+
+const BUCKET_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+});
+
 export function formatDurationMs(ms: number): string {
   if (ms <= 0) return "0m";
   const totalSeconds = Math.floor(ms / 1000);
@@ -19,24 +35,14 @@ export function formatBucketTime(isoString: string, range: AnalyticsRange): stri
   if (Number.isNaN(date.getTime())) return isoString;
 
   if (range === "24h") {
-    return date.toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return BUCKET_24H_FORMATTER.format(date);
   }
 
   if (range === "7d") {
-    return date.toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-    });
+    return BUCKET_7D_FORMATTER.format(date);
   }
 
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-  });
+  return BUCKET_DATE_FORMATTER.format(date);
 }
 
 export function getUptimeBadgeStyle(uptime: number | null): {
