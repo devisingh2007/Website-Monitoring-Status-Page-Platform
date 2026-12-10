@@ -20,10 +20,18 @@ function isProtectedClientPath(pathname: string): boolean {
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const isRootPath = pathname === "/";
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isClientPath = isProtectedClientPath(pathname);
+
+  if (!isRootPath && !isAdminPath && !isClientPath) {
+    return NextResponse.next();
+  }
+
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   const session = await verifySessionToken(token);
 
-  if (pathname === "/") {
+  if (isRootPath) {
     if (!session) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
@@ -33,7 +41,7 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  if (isAdminPath) {
     if (!session) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search}`);
@@ -47,7 +55,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (isProtectedClientPath(pathname)) {
+  if (isClientPath) {
     if (!session) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search}`);
@@ -66,6 +74,13 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|ico|jpg|jpeg|webp)$).*)",
+    {
+      source:
+        "/((?!api|_next/static|_next/image|favicon.ico|sitemap\\.xml|robots\\.txt|.*\\.(?:png|svg|ico|jpg|jpeg|webp|avif|gif|woff2?|ttf|eot|css|js|map|json|txt|xml)$).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
   ],
 };

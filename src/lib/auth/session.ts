@@ -74,14 +74,33 @@ function decodeBase64Url(value: string): Uint8Array | null {
   }
 }
 
-async function importHmacKey(secret: string): Promise<CryptoKey> {
-  return globalThis.crypto.subtle.importKey(
-    "raw",
-    toArrayBuffer(textEncoder.encode(secret)),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
+let cachedHmacSecret: string | null = null;
+let cachedHmacKeyPromise: Promise<CryptoKey> | null = null;
+
+function importHmacKey(secret: string): Promise<CryptoKey> {
+  if (cachedHmacKeyPromise && cachedHmacSecret === secret) {
+    return cachedHmacKeyPromise;
+  }
+
+  const keyPromise = globalThis.crypto.subtle
+    .importKey(
+      "raw",
+      toArrayBuffer(textEncoder.encode(secret)),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign", "verify"],
+    )
+    .catch((error) => {
+      if (cachedHmacKeyPromise === keyPromise) {
+        cachedHmacSecret = null;
+        cachedHmacKeyPromise = null;
+      }
+      throw error;
+    });
+
+  cachedHmacSecret = secret;
+  cachedHmacKeyPromise = keyPromise;
+  return keyPromise;
 }
 
 function isValidRole(value: unknown): value is UserRole {
