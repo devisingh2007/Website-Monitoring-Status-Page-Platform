@@ -1,7 +1,13 @@
 
 import type { Metadata } from "next";
+import { Geist } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
+
+const geistSans = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -18,8 +24,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-full flex flex-col antialiased">
+    <html lang="en" className={geistSans.variable}>
+      <body className="min-h-full flex flex-col font-sans antialiased">
         {children}
         <Analytics />
       </body>
