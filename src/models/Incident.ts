@@ -20,7 +20,6 @@ const IncidentSchema = new Schema<IncidentLook>(
       type: Schema.Types.ObjectId,
       ref: "Monitor",
       required: [true, "Monitor ID is required"],
-      index: true,
     },
     title: {
       type: String,

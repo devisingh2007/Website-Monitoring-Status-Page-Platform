@@ -1,4 +1,4 @@
-import mongoose, { Schema, Model, Types } from "mongoose";
+import mongoose, { Schema, Model } from "mongoose";
 
 export interface CheckResultLook {
   monitorId: mongoose.Types.ObjectId;
@@ -16,7 +16,6 @@ const CheckResultSchema = new Schema<CheckResultLook>(
       type: Schema.Types.ObjectId,
       ref: "Monitor",
       required: [true, "Monitor id is required"],
-      index: true,
     },
     status: {
       type: String,
@@ -57,6 +56,8 @@ CheckResultSchema.index({
   monitorId: 1,
   checkedAt: -1,
 });
+CheckResultSchema.index({ checkedAt: -1 });
+CheckResultSchema.index({ status: 1, checkedAt: -1 });
 
 const CheckResult: Model<CheckResultLook> =
   mongoose.models.CheckResult ||

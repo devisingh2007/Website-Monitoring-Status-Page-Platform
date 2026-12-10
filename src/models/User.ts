@@ -70,6 +70,8 @@ const UserSchema = new Schema<UserLook>(
 );
 
 UserSchema.index({ role: 1, isActive: 1, createdAt: -1 });
+UserSchema.index({ createdAt: -1 });
+UserSchema.index({ isActive: 1, createdAt: -1 });
 
 const User: Model<UserLook> =
   mongoose.models.User || mongoose.model<UserLook>("User", UserSchema);

@@ -28,7 +28,6 @@ const MonitorSchema = new Schema<MonitorLook>(
       type: Schema.Types.ObjectId,
       ref: "Project",
       required: [true, "Project ID is required"],
-      index: true,
     },
     name: {
       type: String,
@@ -98,7 +97,6 @@ const MonitorSchema = new Schema<MonitorLook>(
     nextCheckAt: {
       type: Date,
       default: Date.now,
-      index: true,
     },
     lastCheckedAt: {
       type: Date,
@@ -126,6 +124,9 @@ MonitorSchema.index({
   nextCheckAt: 1,
   lockedUntil: 1,
 });
+MonitorSchema.index({ projectId: 1, createdAt: -1 });
+MonitorSchema.index({ createdAt: -1 });
+MonitorSchema.index({ status: 1, createdAt: -1 });
 
 const Monitor: Model<MonitorLook> =
   mongoose.models.Monitor ||

@@ -15,7 +15,6 @@ const ProjectSchema = new Schema<projectlook>(
       type: Schema.Types.ObjectId,
       ref: "User",
       default: null,
-      index: true,
     },
     name: {
       type: String,
@@ -44,10 +43,13 @@ const ProjectSchema = new Schema<projectlook>(
   },
   {
     timestamps: true,
+    versionKey: false,
   },
 );
 
 ProjectSchema.index({ userId: 1, createdAt: -1 });
+ProjectSchema.index({ createdAt: -1 });
+ProjectSchema.index({ isActive: 1, createdAt: -1 });
 
 const Project: Model<projectlook> =
   mongoose.models.Project ||

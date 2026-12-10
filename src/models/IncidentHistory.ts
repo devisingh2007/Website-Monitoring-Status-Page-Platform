@@ -15,7 +15,6 @@ const IncidentHistorySchema = new Schema<IncidentHistoryLook>(
       type: Schema.Types.ObjectId,
       ref: "Incident",
       required: [true, "Incident ID is required"],
-      index: true,
     },
 
     message: {
