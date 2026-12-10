@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
-import { checkMonitorAccess } from "@/lib/auth/scoping";
+import { checkMonitorAccess, canAccessProjectById } from "@/lib/auth/scoping";
 import { Incident, IncidentHistory } from "@/models";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
@@ -37,7 +37,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     }
 
     const incident = await Incident.findById(id)
-      .populate("monitorId", "name url type status")
+      .populate("monitorId", "name url type status projectId")
       .lean();
 
     if (!incident) {
@@ -49,22 +49,30 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
     if (auth.user.role !== "admin") {
       const populatedMonitor = incident.monitorId as unknown as
-        | { _id?: mongoose.Types.ObjectId }
+        | { _id?: mongoose.Types.ObjectId; projectId?: mongoose.Types.ObjectId }
         | mongoose.Types.ObjectId
         | null;
-      const rawMonitorId =
+
+      let allowed = false;
+      if (
         populatedMonitor &&
         typeof populatedMonitor === "object" &&
-        "_id" in populatedMonitor &&
-        populatedMonitor._id
-          ? populatedMonitor._id
-          : populatedMonitor;
+        "projectId" in populatedMonitor &&
+        populatedMonitor.projectId
+      ) {
+        allowed = await canAccessProjectById(auth.user, populatedMonitor.projectId);
+      } else if (populatedMonitor) {
+        const rawMonitorId =
+          typeof populatedMonitor === "object" && "_id" in populatedMonitor && populatedMonitor._id
+            ? populatedMonitor._id
+            : populatedMonitor;
+        const access = rawMonitorId
+          ? await checkMonitorAccess(auth.user, rawMonitorId.toString())
+          : { exists: false as const };
+        allowed = access.exists && access.allowed;
+      }
 
-      const access = rawMonitorId
-        ? await checkMonitorAccess(auth.user, rawMonitorId.toString())
-        : { exists: false as const };
-
-      if (!access.exists || !access.allowed) {
+      if (!allowed) {
         return NextResponse.json(
           {
             success: false,
@@ -219,18 +227,20 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
-    const access = await checkMonitorAccess(
-      auth.user,
-      existingIncident.monitorId,
-    );
-    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Forbidden: You do not have permission to edit this incident",
-        },
-        { status: 403 },
+    if (auth.user.role !== "admin") {
+      const access = await checkMonitorAccess(
+        auth.user,
+        existingIncident.monitorId,
       );
+      if (!access.exists || !access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have permission to edit this incident",
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const updatedIncident = await runWithOptionalTransaction(async (session) => {
@@ -368,16 +378,18 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       );
     }
 
-    const access = await checkMonitorAccess(auth.user, incident.monitorId);
-    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Forbidden: You do not have permission to delete this incident",
-        },
-        { status: 403 },
-      );
+    if (auth.user.role !== "admin") {
+      const access = await checkMonitorAccess(auth.user, incident.monitorId);
+      if (!access.exists || !access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Forbidden: You do not have permission to delete this incident",
+          },
+          { status: 403 },
+        );
+      }
     }
 
     await runWithOptionalTransaction(async (session) => {

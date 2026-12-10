@@ -36,6 +36,9 @@ export async function GET() {
         : { projectId: { $in: accessibleProjectIds } };
 
     const monitors = await Monitor.find(filter)
+      .select(
+        "projectId name url type interval timeout expectedStatusCodes status enabled failureCount nextCheckAt lastCheckedAt lastResponseTime createdAt updatedAt",
+      )
       .populate("projectId", "name slug")
       .sort({ createdAt: -1 })
       .lean();
@@ -68,8 +71,6 @@ export async function POST(request: NextRequest) {
     if (!auth.ok) {
       return auth.response;
     }
-
-    await connectDB();
 
     const bodyResult = await parseJsonRequest(request);
     if (!bodyResult.ok) {
@@ -117,6 +118,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    await connectDB();
 
     if (!mongoose.Types.ObjectId.isValid(projectId)) {
       return NextResponse.json(

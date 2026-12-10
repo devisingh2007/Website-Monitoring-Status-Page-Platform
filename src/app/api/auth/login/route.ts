@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
@@ -9,7 +9,7 @@ import {
   emailFieldSchema,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
-import { User } from "@/models";
+import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const DUMMY_PASSWORD_HASH = `scrypt$${"0".repeat(32)}$${"0".repeat(128)}`;
@@ -43,22 +43,25 @@ export async function POST(request: Request) {
     const { email, password } = parsed.data;
     const clientIp = getClientIp(request);
 
-    const ipRateLimit = await consumeRateLimit({
-      scope: "login-ip",
-      identifier: clientIp,
-      limit: 25,
-      windowMs: FIFTEEN_MINUTES_MS,
-    });
+    const [ipRateLimit, accountRateLimit] = await Promise.all([
+      consumeRateLimit({
+        scope: "login-ip",
+        identifier: clientIp,
+        limit: 25,
+        windowMs: FIFTEEN_MINUTES_MS,
+      }),
+      consumeRateLimit({
+        scope: "login-account",
+        identifier: `${clientIp}:${email}`,
+        limit: 8,
+        windowMs: FIFTEEN_MINUTES_MS,
+      }),
+    ]);
+
     if (!ipRateLimit.allowed) {
       return createRateLimitResponse(ipRateLimit.retryAfterSeconds);
     }
 
-    const accountRateLimit = await consumeRateLimit({
-      scope: "login-account",
-      identifier: `${clientIp}:${email}`,
-      limit: 8,
-      windowMs: FIFTEEN_MINUTES_MS,
-    });
     if (!accountRateLimit.allowed) {
       return createRateLimitResponse(accountRateLimit.retryAfterSeconds);
     }
@@ -88,10 +91,18 @@ export async function POST(request: Request) {
       );
     }
 
-    await User.updateOne(
-      { _id: user._id },
-      { $set: { lastLoginAt: new Date() } },
-    );
+    const userId = user._id;
+    after(async () => {
+      try {
+        await connectDB();
+        await User.updateOne(
+          { _id: userId },
+          { $set: { lastLoginAt: new Date() } },
+        );
+      } catch (err) {
+        console.error("Failed to update lastLoginAt:", err);
+      }
+    });
 
     return createAuthSessionResponse({
       user,

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
@@ -6,7 +7,10 @@ import {
   checkMonitorAccess,
   getProjectScopeFilter,
 } from "@/lib/auth/scoping";
-import { CheckResult, Incident, Monitor, Project } from "@/models";
+import CheckResult from "@/models/CheckResult";
+import Incident from "@/models/Incident";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
 import type { AnalyticsRange } from "@/types/analytics";
 
 const RANGE_HOURS: Record<AnalyticsRange, number> = {
@@ -101,45 +105,70 @@ export async function GET(request: Request) {
       );
     }
 
-    const projects = await Project.find(getProjectScopeFilter(auth.user))
-      .select("_id name slug")
-      .sort({ name: 1 })
-      .lean();
+    let projects;
+    let allMonitorsRaw: PopulatedMonitor[];
 
-    if (
-      projectIdParam &&
-      projectIdParam !== "all" &&
-      !projects.some((project) => project._id.toString() === projectIdParam)
-    ) {
-      const projectExists = await Project.exists({ _id: projectIdParam });
-      return NextResponse.json(
-        {
-          success: false,
-          message: projectExists
-            ? "Forbidden: You do not have access to this project's analytics"
-            : "Project not found",
-        },
-        { status: projectExists ? 403 : 404 },
-      );
-    }
-
-    const accessibleProjectIds =
-      auth.user.role === "admin" ? null : projects.map((project) => project._id);
-
-    const allMonitorsRaw =
-      accessibleProjectIds !== null && accessibleProjectIds.length === 0
-        ? []
-        : await Monitor.find(
-            accessibleProjectIds === null
-              ? {}
-              : { projectId: { $in: accessibleProjectIds } },
+    if (auth.user.role === "admin") {
+      [projects, allMonitorsRaw] = await Promise.all([
+        Project.find({})
+          .select("_id name slug")
+          .sort({ name: 1 })
+          .lean(),
+        Monitor.find({})
+          .populate("projectId", "name")
+          .select(
+            "_id name url type status projectId lastResponseTime lastCheckedAt",
           )
-            .populate("projectId", "name")
-            .select(
-              "_id name url type status projectId lastResponseTime lastCheckedAt",
-            )
-            .sort({ name: 1 })
-            .lean<PopulatedMonitor[]>();
+          .sort({ name: 1 })
+          .lean<PopulatedMonitor[]>(),
+      ]);
+
+      if (
+        projectIdParam &&
+        projectIdParam !== "all" &&
+        !projects.some((project) => project._id.toString() === projectIdParam)
+      ) {
+        return NextResponse.json(
+          { success: false, message: "Project not found" },
+          { status: 404 },
+        );
+      }
+    } else {
+      projects = await Project.find(getProjectScopeFilter(auth.user))
+        .select("_id name slug")
+        .sort({ name: 1 })
+        .lean();
+
+      if (
+        projectIdParam &&
+        projectIdParam !== "all" &&
+        !projects.some((project) => project._id.toString() === projectIdParam)
+      ) {
+        const projectExists = await Project.exists({ _id: projectIdParam });
+        return NextResponse.json(
+          {
+            success: false,
+            message: projectExists
+              ? "Forbidden: You do not have access to this project's analytics"
+              : "Project not found",
+          },
+          { status: projectExists ? 403 : 404 },
+        );
+      }
+
+      const accessibleProjectIds = projects.map((project) => project._id);
+
+      allMonitorsRaw =
+        accessibleProjectIds.length === 0
+          ? []
+          : await Monitor.find({ projectId: { $in: accessibleProjectIds } })
+              .populate("projectId", "name")
+              .select(
+                "_id name url type status projectId lastResponseTime lastCheckedAt",
+              )
+              .sort({ name: 1 })
+              .lean<PopulatedMonitor[]>();
+    }
 
     if (
       monitorIdParam &&
@@ -229,8 +258,11 @@ export async function GET(request: Request) {
     }> = [];
 
     if (targetMonitorIds.length > 0) {
-      [perMonitorAgg, trendAgg, incidents] = await Promise.all([
-        CheckResult.aggregate([
+      const [facetRows, fetchedIncidents] = await Promise.all([
+        CheckResult.aggregate<{
+          perMonitor: typeof perMonitorAgg;
+          trend: typeof trendAgg;
+        }>([
           {
             $match: {
               monitorId: { $in: targetMonitorIds },
@@ -238,75 +270,75 @@ export async function GET(request: Request) {
             },
           },
           {
-            $group: {
-              _id: "$monitorId",
-              totalChecks: { $sum: 1 },
-              successfulChecks: {
-                $sum: { $cond: [{ $eq: ["$status", "success"] }, 1, 0] },
-              },
-              failedChecks: {
-                $sum: { $cond: [{ $eq: ["$status", "failure"] }, 1, 0] },
-              },
-              avgResponseTime: {
-                $avg: {
-                  $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+            $facet: {
+              perMonitor: [
+                {
+                  $group: {
+                    _id: "$monitorId",
+                    totalChecks: { $sum: 1 },
+                    successfulChecks: {
+                      $sum: { $cond: [{ $eq: ["$status", "success"] }, 1, 0] },
+                    },
+                    failedChecks: {
+                      $sum: { $cond: [{ $eq: ["$status", "failure"] }, 1, 0] },
+                    },
+                    avgResponseTime: {
+                      $avg: {
+                        $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+                      },
+                    },
+                    minResponseTime: {
+                      $min: {
+                        $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+                      },
+                    },
+                    maxResponseTime: {
+                      $max: {
+                        $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+                      },
+                    },
+                  },
                 },
-              },
-              minResponseTime: {
-                $min: {
-                  $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+              ],
+              trend: [
+                {
+                  $group: {
+                    _id: {
+                      $dateTrunc: {
+                        date: "$checkedAt",
+                        unit: bucketUnit,
+                        binSize,
+                        timezone: "UTC",
+                      },
+                    },
+                    totalChecks: { $sum: 1 },
+                    successfulChecks: {
+                      $sum: { $cond: [{ $eq: ["$status", "success"] }, 1, 0] },
+                    },
+                    failedChecks: {
+                      $sum: { $cond: [{ $eq: ["$status", "failure"] }, 1, 0] },
+                    },
+                    avgResponseTime: {
+                      $avg: {
+                        $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+                      },
+                    },
+                    minResponseTime: {
+                      $min: {
+                        $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+                      },
+                    },
+                    maxResponseTime: {
+                      $max: {
+                        $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
+                      },
+                    },
+                  },
                 },
-              },
-              maxResponseTime: {
-                $max: {
-                  $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
-                },
-              },
+                { $sort: { _id: 1 } },
+              ],
             },
           },
-        ]),
-        CheckResult.aggregate([
-          {
-            $match: {
-              monitorId: { $in: targetMonitorIds },
-              checkedAt: { $gte: from, $lte: now },
-            },
-          },
-          {
-            $group: {
-              _id: {
-                $dateTrunc: {
-                  date: "$checkedAt",
-                  unit: bucketUnit,
-                  binSize,
-                  timezone: "UTC",
-                },
-              },
-              totalChecks: { $sum: 1 },
-              successfulChecks: {
-                $sum: { $cond: [{ $eq: ["$status", "success"] }, 1, 0] },
-              },
-              failedChecks: {
-                $sum: { $cond: [{ $eq: ["$status", "failure"] }, 1, 0] },
-              },
-              avgResponseTime: {
-                $avg: {
-                  $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
-                },
-              },
-              minResponseTime: {
-                $min: {
-                  $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
-                },
-              },
-              maxResponseTime: {
-                $max: {
-                  $cond: [{ $eq: ["$status", "success"] }, "$responseTime", null],
-                },
-              },
-            },
-          },
-          { $sort: { _id: 1 } },
         ]),
         Incident.find({
           monitorId: { $in: targetMonitorIds },
@@ -316,6 +348,10 @@ export async function GET(request: Request) {
           .select("monitorId status startedAt resolvedAt")
           .lean(),
       ]);
+
+      perMonitorAgg = facetRows[0]?.perMonitor ?? [];
+      trendAgg = facetRows[0]?.trend ?? [];
+      incidents = fetchedIncidents;
     }
 
     const downtimeByMonitor = new Map<string, number>();
@@ -482,6 +518,7 @@ export async function GET(request: Request) {
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Analytics Error:", error);
     return NextResponse.json(
       { success: false, message: "Failed to load analytics data" },

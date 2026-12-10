@@ -59,16 +59,26 @@ export async function GET(_request: Request, { params }: RouteContext) {
     const monitors = await Monitor.find({
       projectId: id,
     })
+      .select(
+        "projectId name url type interval timeout expectedStatusCodes status enabled failureCount nextCheckAt lastCheckedAt lastResponseTime createdAt updatedAt",
+      )
       .sort({ createdAt: -1 })
       .lean();
 
+    let operational = 0;
+    let down = 0;
+    let paused = 0;
+    for (const monitor of monitors) {
+      if (monitor.status === "operational") operational += 1;
+      else if (monitor.status === "down") down += 1;
+      else if (monitor.status === "paused") paused += 1;
+    }
+
     const stats = {
       total: monitors.length,
-      operational: monitors.filter(
-        (monitor) => monitor.status === "operational",
-      ).length,
-      down: monitors.filter((monitor) => monitor.status === "down").length,
-      paused: monitors.filter((monitor) => monitor.status === "paused").length,
+      operational,
+      down,
+      paused,
     };
 
     return NextResponse.json(
@@ -173,7 +183,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return auth.response;
     }
 
-    await connectDB();
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -201,6 +210,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         { status: 400 },
       );
     }
+
+    await connectDB();
 
     const body = bodyResult.data as Record<string, unknown>;
 

@@ -54,6 +54,7 @@ async function incrementBucket(
       {
         upsert: true,
         returnDocument: "after",
+        projection: { count: 1, _id: 0 },
       },
     ).lean();
 
@@ -63,7 +64,10 @@ async function incrementBucket(
       const doc = await AuthRateLimit.findOneAndUpdate(
         { key: bucketKey },
         { $inc: { count: 1 } },
-        { returnDocument: "after" },
+        {
+          returnDocument: "after",
+          projection: { count: 1, _id: 0 },
+        },
       ).lean();
 
       return doc?.count ?? 1;

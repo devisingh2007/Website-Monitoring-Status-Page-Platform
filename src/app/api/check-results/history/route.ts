@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
-import {
-  checkMonitorAccess,
-  getAccessibleMonitorIds,
-} from "@/lib/auth/scoping";
-import { CheckResult, Monitor } from "@/models";
+import { getAccessibleMonitorIds } from "@/lib/auth/scoping";
+import CheckResult from "@/models/CheckResult";
+import Monitor from "@/models/Monitor";
 
 type CheckStatus = "success" | "failure";
 type TimeRange = "24h" | "7d" | "30d" | "all";
@@ -76,21 +75,27 @@ export async function GET(request: Request) {
     const accessibleMonitorIds = await getAccessibleMonitorIds(auth.user);
 
     if (monitorId) {
-      const access = await checkMonitorAccess(auth.user, monitorId);
-      if (!access.exists) {
-        return NextResponse.json(
-          { success: false, message: "Monitor not found" },
-          { status: 404 },
-        );
-      }
-      if (!access.allowed) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Forbidden: You do not have access to this monitor's history",
-          },
-          { status: 403 },
-        );
+      const hasKnownAccess =
+        accessibleMonitorIds !== null &&
+        accessibleMonitorIds.some((id) => id.toString() === monitorId);
+
+      if (!hasKnownAccess) {
+        const exists = await Monitor.exists({ _id: monitorId });
+        if (!exists) {
+          return NextResponse.json(
+            { success: false, message: "Monitor not found" },
+            { status: 404 },
+          );
+        }
+        if (accessibleMonitorIds !== null) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Forbidden: You do not have access to this monitor's history",
+            },
+            { status: 403 },
+          );
+        }
       }
       filter.monitorId = new mongoose.Types.ObjectId(monitorId);
     } else if (accessibleMonitorIds !== null) {
@@ -129,14 +134,13 @@ export async function GET(request: Request) {
         : { _id: { $in: accessibleMonitorIds } };
 
     const skip = (page - 1) * limit;
-    const [checks, total, summaryRows, monitors] = await Promise.all([
+    const [checks, summaryRows, monitors] = await Promise.all([
       CheckResult.find(filter)
-        .populate("monitorId", "name url")
+        .select("monitorId status statusCode responseTime errorMessage checkedAt")
         .sort({ checkedAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
-      CheckResult.countDocuments(filter),
       CheckResult.aggregate([
         { $match: filter },
         {
@@ -158,6 +162,15 @@ export async function GET(request: Request) {
         .lean(),
     ]);
 
+    const monitorMap = new Map(
+      monitors.map((m) => [m._id.toString(), { _id: m._id, name: m.name, url: m.url }]),
+    );
+
+    const populatedChecks = checks.map((check) => ({
+      ...check,
+      monitorId: monitorMap.get(check.monitorId.toString()) ?? null,
+    }));
+
     const summary = summaryRows[0] ?? {
       total: 0,
       successes: 0,
@@ -165,9 +178,11 @@ export async function GET(request: Request) {
       averageResponseTime: null,
     };
 
+    const total = summary.total;
+
     return NextResponse.json({
       success: true,
-      data: checks,
+      data: populatedChecks,
       monitors,
       pagination: {
         page,
@@ -183,6 +198,7 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Check History Error:", error);
     return NextResponse.json(
       { success: false, message: "Failed to fetch check history" },

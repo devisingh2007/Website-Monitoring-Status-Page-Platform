@@ -50,20 +50,23 @@ export async function GET(_request: Request, { params }: RouteContext) {
       );
     }
 
-    const access = await checkMonitorAccess(auth.user, incident.monitorId);
-    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Forbidden: You do not have access to this incident",
-        },
-        { status: 403 },
-      );
+    if (auth.user.role !== "admin") {
+      const access = await checkMonitorAccess(auth.user, incident.monitorId);
+      if (!access.exists || !access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have access to this incident",
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const updates = await IncidentHistory.find({
       incidentId: incident._id,
     })
+      .select("incidentId message status createdAt updatedAt")
       .sort({ createdAt: 1 })
       .lean();
 
@@ -95,39 +98,12 @@ export async function POST(request: Request, { params }: RouteContext) {
       return auth.response;
     }
 
-    await connectDB();
-
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { success: false, message: "Invalid incident ID" },
         { status: 400 },
-      );
-    }
-
-    const existingIncident = await Incident.findById(id)
-      .select("_id monitorId")
-      .lean();
-
-    if (!existingIncident) {
-      return NextResponse.json(
-        { success: false, message: "Incident not found" },
-        { status: 404 },
-      );
-    }
-
-    const access = await checkMonitorAccess(
-      auth.user,
-      existingIncident.monitorId,
-    );
-    if (auth.user.role !== "admin" && (!access.exists || !access.allowed)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Forbidden: You do not have permission to update this incident",
-        },
-        { status: 403 },
       );
     }
 
@@ -150,6 +126,35 @@ export async function POST(request: Request, { params }: RouteContext) {
         },
         { status: 400 },
       );
+    }
+
+    await connectDB();
+
+    const existingIncident = await Incident.findById(id)
+      .select("_id monitorId")
+      .lean();
+
+    if (!existingIncident) {
+      return NextResponse.json(
+        { success: false, message: "Incident not found" },
+        { status: 404 },
+      );
+    }
+
+    if (auth.user.role !== "admin") {
+      const access = await checkMonitorAccess(
+        auth.user,
+        existingIncident.monitorId,
+      );
+      if (!access.exists || !access.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Forbidden: You do not have permission to update this incident",
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const { message, status } = parsed.data;

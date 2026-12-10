@@ -19,6 +19,7 @@ export async function GET() {
     await connectDB();
 
     const projects = await Project.find(getProjectScopeFilter(auth.user))
+      .select("userId name description slug isActive createdAt updatedAt")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -88,20 +89,6 @@ export async function POST(request: Request) {
     }
 
     await connectDB();
-
-    const existingProject = await Project.findOne({ slug: normalizedSlug })
-      .select("_id")
-      .lean();
-
-    if (existingProject) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project with this slug already exist",
-        },
-        { status: 409 },
-      );
-    }
 
     const project = await Project.create({
       userId: auth.user.id,

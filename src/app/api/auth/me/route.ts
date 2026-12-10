@@ -69,7 +69,7 @@ export async function PATCH(request: Request) {
       { _id: auth.user.id, isActive: true },
       { $set: { name: parsed.data.name } },
       { returnDocument: "after", runValidators: true },
-    );
+    ).select("-passwordHash");
 
     if (!updatedUser) {
       return NextResponse.json(

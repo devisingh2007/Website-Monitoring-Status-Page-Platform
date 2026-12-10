@@ -49,9 +49,15 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
     await connectDB();
 
-    const user = await User.findById(id)
-      .select("name email role isActive lastLoginAt createdAt updatedAt")
-      .lean();
+    const [user, projects] = await Promise.all([
+      User.findById(id)
+        .select("name email role isActive lastLoginAt createdAt updatedAt")
+        .lean(),
+      Project.find({ userId: id })
+        .select("name slug isActive createdAt")
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
 
     if (!user) {
       return NextResponse.json(
@@ -59,10 +65,6 @@ export async function GET(_request: Request, { params }: RouteContext) {
         { status: 404, headers: NO_STORE_HEADERS },
       );
     }
-
-    const projects = await Project.find({ userId: id })
-      .sort({ createdAt: -1 })
-      .lean();
 
     const projectIds = projects.map((project) => project._id);
     const monitorCountByProject = new Map<string, number>();
@@ -328,26 +330,28 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       );
     }
 
-    if (targetUser.role === "admin" && targetUser.isActive) {
-      const otherActiveAdmins = await User.countDocuments({
-        _id: { $ne: id },
-        role: "admin",
-        isActive: true,
-      });
+    const [otherActiveAdmins, ownedProjects] = await Promise.all([
+      targetUser.role === "admin" && targetUser.isActive
+        ? User.countDocuments({
+            _id: { $ne: id },
+            role: "admin",
+            isActive: true,
+          })
+        : Promise.resolve(1),
+      Project.countDocuments({ userId: id }),
+    ]);
 
-      if (otherActiveAdmins === 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message:
-              "At least one active admin account must remain on the platform",
-          },
-          { status: 400, headers: NO_STORE_HEADERS },
-        );
-      }
+    if (targetUser.role === "admin" && targetUser.isActive && otherActiveAdmins === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "At least one active admin account must remain on the platform",
+        },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
     }
 
-    const ownedProjects = await Project.countDocuments({ userId: id });
     if (ownedProjects > 0) {
       return NextResponse.json(
         {

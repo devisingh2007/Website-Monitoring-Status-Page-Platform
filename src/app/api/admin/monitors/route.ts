@@ -1,8 +1,11 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
-import { Monitor, Project, User } from "@/models";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
+import User from "@/models/User";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
 
@@ -126,6 +129,9 @@ export async function GET(request: Request) {
 
     const [monitors, total] = await Promise.all([
       Monitor.find(filter)
+        .select(
+          "name url type status enabled interval failureCount lastCheckedAt lastResponseTime projectId",
+        )
         .populate("projectId", "name slug isActive userId")
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -217,6 +223,7 @@ export async function GET(request: Request) {
       { status: 200, headers: NO_STORE_HEADERS },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET /api/admin/monitors Error:", error);
 
     return NextResponse.json(

@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { getAccessibleMonitorIds } from "@/lib/auth/scoping";
-import { Monitor, CheckResult, Incident } from "@/models";
+import CheckResult from "@/models/CheckResult";
+import Incident from "@/models/Incident";
+import Monitor from "@/models/Monitor";
 
 interface HourlyTrendAggRow {
   _id: Date;
@@ -86,56 +89,32 @@ export async function GET() {
         : { monitorId: { $in: accessibleMonitorIds } };
 
     const [
-      totalMonitors,
-      operationalMonitors,
-      downMonitors,
-      pausedMonitors,
+      monitorStatusCounts,
       activeIncidents,
       recentIncidents,
       recentChecks,
-      uptimeData,
       uptimeTrend,
     ] = await Promise.all([
-      Monitor.countDocuments(monitorScope),
-      Monitor.countDocuments({ ...monitorScope, status: "operational" }),
-      Monitor.countDocuments({ ...monitorScope, status: "down" }),
-      Monitor.countDocuments({ ...monitorScope, status: "paused" }),
+      Monitor.aggregate<{ _id: string; count: number }>([
+        { $match: monitorScope },
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
       Incident.countDocuments({
         ...monitorRefScope,
         status: { $ne: "resolved" },
       }),
       Incident.find(monitorRefScope)
+        .select("monitorId title severity status startedAt resolvedAt")
         .populate("monitorId", "name url type status")
         .sort({ startedAt: -1 })
         .limit(5)
         .lean(),
       CheckResult.find(monitorRefScope)
+        .select("monitorId status statusCode responseTime errorMessage checkedAt")
         .populate("monitorId", "name url type status")
         .sort({ checkedAt: -1 })
         .limit(5)
         .lean(),
-      CheckResult.aggregate([
-        {
-          $match: {
-            ...monitorRefScope,
-            checkedAt: {
-              $gte: last24Hours,
-              $lte: now,
-            },
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            totalChecks: { $sum: 1 },
-            successfulChecks: {
-              $sum: {
-                $cond: [{ $eq: ["$status", "success"] }, 1, 0],
-              },
-            },
-          },
-        },
-      ]),
       CheckResult.aggregate<HourlyTrendAggRow>([
         {
           $match: {
@@ -170,8 +149,23 @@ export async function GET() {
       ]),
     ]);
 
-    const totalChecks = uptimeData[0]?.totalChecks ?? 0;
-    const successfulChecks = uptimeData[0]?.successfulChecks ?? 0;
+    let totalMonitors = 0;
+    let operationalMonitors = 0;
+    let downMonitors = 0;
+    let pausedMonitors = 0;
+    for (const row of monitorStatusCounts) {
+      totalMonitors += row.count;
+      if (row._id === "operational") operationalMonitors = row.count;
+      else if (row._id === "down") downMonitors = row.count;
+      else if (row._id === "paused") pausedMonitors = row.count;
+    }
+
+    let totalChecks = 0;
+    let successfulChecks = 0;
+    for (const row of uptimeTrend) {
+      totalChecks += row.totalChecks;
+      successfulChecks += row.successfulChecks;
+    }
     const failedChecks = totalChecks - successfulChecks;
     const uptimePercentage =
       totalChecks > 0
@@ -204,6 +198,7 @@ export async function GET() {
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Dashboard API Error:", error);
 
     return NextResponse.json(

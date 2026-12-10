@@ -16,12 +16,12 @@ export async function GET(request: Request) {
       return auth.response;
     }
 
-    await connectDB();
     const { searchParams } = new URL(request.url);
 
     const monitorId = searchParams.get("monitorId");
     const status = searchParams.get("status");
     const severity = searchParams.get("severity");
+    const countOnly = searchParams.get("countOnly") === "true";
 
     const page = Number(searchParams.get("page") || 1);
     const limit = Number(searchParams.get("limit") || 10);
@@ -51,6 +51,7 @@ export async function GET(request: Request) {
       "identified",
       "monitoring",
       "resolved",
+      "open",
     ];
 
     if (status && !allowedStatuses.includes(status)) {
@@ -68,6 +69,8 @@ export async function GET(request: Request) {
         { status: 400 },
       );
     }
+
+    await connectDB();
 
     const filter: Record<string, unknown> = {};
 
@@ -111,13 +114,37 @@ export async function GET(request: Request) {
       }
     }
 
-    if (status) filter.status = status;
+    if (status === "open") {
+      filter.status = { $in: ["investigating", "identified", "monitoring"] };
+    } else if (status) {
+      filter.status = status;
+    }
     if (severity) filter.severity = severity;
+
+    if (countOnly) {
+      const total = await Incident.countDocuments(filter);
+      return NextResponse.json(
+        {
+          success: true,
+          pagination: {
+            total,
+            page: 1,
+            limit: 1,
+            totalPages: Math.ceil(total),
+          },
+          data: [],
+        },
+        { status: 200 },
+      );
+    }
 
     const skip = (page - 1) * limit;
 
     const [incidents, total] = await Promise.all([
       Incident.find(filter)
+        .select(
+          "monitorId title description status severity isManual startedAt resolvedAt createdAt updatedAt",
+        )
         .populate("monitorId", "name url type status")
         .sort({ startedAt: -1 })
         .skip(skip)
@@ -159,8 +186,6 @@ export async function POST(request: Request) {
     if (!auth.ok) {
       return auth.response;
     }
-
-    await connectDB();
 
     let body: Record<string, unknown>;
     try {
@@ -246,6 +271,8 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+
+    await connectDB();
 
     const access = await checkMonitorAccess(auth.user, monitorId);
 

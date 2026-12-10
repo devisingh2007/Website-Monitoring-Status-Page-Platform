@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/guards";
-import connectDB from "@/lib/db";
-
-import {
-  Project,
-  Monitor,
-  CheckResult,
-  Incident,
-  IncidentHistory,
-} from "@/models";
+import CheckResult from "@/models/CheckResult";
+import Incident from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
 
 export async function GET() {
   try {
@@ -16,8 +13,6 @@ export async function GET() {
     if (!auth.ok) {
       return auth.response;
     }
-
-    await connectDB();
 
     const models = {
       project: Project,
@@ -38,6 +33,7 @@ export async function GET() {
       ),
     });
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Model test error:", error);
 
     return NextResponse.json(

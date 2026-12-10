@@ -159,8 +159,6 @@ export async function PATCH(request: Request) {
       return auth.response;
     }
 
-    await connectDB();
-
     let rawBody: unknown;
     try {
       rawBody = await request.json();
@@ -182,6 +180,8 @@ export async function PATCH(request: Request) {
       );
     }
 
+    await connectDB();
+
     const updatePayload = {
       ...parsed.data,
       ...(parsed.data.defaultExpectedStatusCodes
@@ -193,19 +193,32 @@ export async function PATCH(request: Request) {
         : {}),
     };
 
-    const current = await getOrCreateSettings();
-    const mergedEmailEnabled =
-      updatePayload.emailAlertsEnabled ?? current.emailAlertsEnabled;
-    const mergedAlertEmail = updatePayload.alertEmail ?? current.alertEmail;
+    const needsEmailMergeCheck =
+      updatePayload.emailAlertsEnabled !== false &&
+      updatePayload.alertEmail === undefined &&
+      (updatePayload.emailAlertsEnabled === true ||
+        Object.keys(updatePayload).length > 0);
 
-    if (mergedEmailEnabled && !mergedAlertEmail) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Alert email is required when email alerts are enabled.",
-        },
-        { status: 400 },
-      );
+    if (needsEmailMergeCheck) {
+      const existingEmailConfig = await Settings.findById(SETTINGS_ID)
+        .select("emailAlertsEnabled alertEmail")
+        .lean();
+      const mergedEmailEnabled =
+        updatePayload.emailAlertsEnabled ??
+        existingEmailConfig?.emailAlertsEnabled ??
+        false;
+      const mergedAlertEmail =
+        updatePayload.alertEmail ?? existingEmailConfig?.alertEmail ?? "";
+
+      if (mergedEmailEnabled && !mergedAlertEmail) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Alert email is required when email alerts are enabled.",
+          },
+          { status: 400 },
+        );
+      }
     }
 
     const updated = await Settings.findByIdAndUpdate(
