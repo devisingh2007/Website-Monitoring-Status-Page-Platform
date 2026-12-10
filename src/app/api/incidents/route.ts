@@ -1,11 +1,10 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
-import {
-  checkMonitorAccess,
-  getAccessibleMonitorIds,
-} from "@/lib/auth/scoping";
+import { checkMonitorAccess } from "@/lib/auth/scoping";
+import { getIncidentsList } from "@/lib/queries/incidents";
 import { Incident, IncidentHistory } from "@/models";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
@@ -17,157 +16,32 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const result = await getIncidentsList(auth.user, {
+      monitorId: searchParams.get("monitorId"),
+      status: searchParams.get("status"),
+      severity: searchParams.get("severity"),
+      countOnly: searchParams.get("countOnly") === "true",
+      page: Number(searchParams.get("page") || 1),
+      limit: Number(searchParams.get("limit") || 10),
+    });
 
-    const monitorId = searchParams.get("monitorId");
-    const status = searchParams.get("status");
-    const severity = searchParams.get("severity");
-    const countOnly = searchParams.get("countOnly") === "true";
-
-    const page = Number(searchParams.get("page") || 1);
-    const limit = Number(searchParams.get("limit") || 10);
-
-    if (
-      !Number.isInteger(page) ||
-      !Number.isInteger(limit) ||
-      page < 1 ||
-      limit < 1 ||
-      limit > 100
-    ) {
+    if (!result.ok) {
       return NextResponse.json(
-        { success: false, message: "Invalid pagination parameters" },
-        { status: 400 },
+        { success: false, message: result.message },
+        { status: result.status },
       );
     }
-
-    if (monitorId && !mongoose.Types.ObjectId.isValid(monitorId)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid monitor ID" },
-        { status: 400 },
-      );
-    }
-
-    const allowedStatuses = [
-      "investigating",
-      "identified",
-      "monitoring",
-      "resolved",
-      "open",
-    ];
-
-    if (status && !allowedStatuses.includes(status)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid incident status" },
-        { status: 400 },
-      );
-    }
-
-    const allowedSeverities = ["minor", "major", "critical"];
-
-    if (severity && !allowedSeverities.includes(severity)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid incident severity" },
-        { status: 400 },
-      );
-    }
-
-    await connectDB();
-
-    const filter: Record<string, unknown> = {};
-
-    if (monitorId) {
-      const access = await checkMonitorAccess(auth.user, monitorId);
-      if (!access.exists) {
-        return NextResponse.json(
-          { success: false, message: "Monitor not found" },
-          { status: 404 },
-        );
-      }
-      if (!access.allowed) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Forbidden: You do not have access to this monitor's incidents",
-          },
-          { status: 403 },
-        );
-      }
-      filter.monitorId = new mongoose.Types.ObjectId(monitorId);
-    } else {
-      const accessibleMonitorIds = await getAccessibleMonitorIds(auth.user);
-      if (accessibleMonitorIds !== null) {
-        if (accessibleMonitorIds.length === 0) {
-          return NextResponse.json(
-            {
-              success: true,
-              pagination: {
-                total: 0,
-                page,
-                limit,
-                totalPages: 0,
-              },
-              data: [],
-            },
-            { status: 200 },
-          );
-        }
-        filter.monitorId = { $in: accessibleMonitorIds };
-      }
-    }
-
-    if (status === "open") {
-      filter.status = { $in: ["investigating", "identified", "monitoring"] };
-    } else if (status) {
-      filter.status = status;
-    }
-    if (severity) filter.severity = severity;
-
-    if (countOnly) {
-      const total = await Incident.countDocuments(filter);
-      return NextResponse.json(
-        {
-          success: true,
-          pagination: {
-            total,
-            page: 1,
-            limit: 1,
-            totalPages: Math.ceil(total),
-          },
-          data: [],
-        },
-        { status: 200 },
-      );
-    }
-
-    const skip = (page - 1) * limit;
-
-    const [incidents, total] = await Promise.all([
-      Incident.find(filter)
-        .select(
-          "monitorId title description status severity isManual startedAt resolvedAt createdAt updatedAt",
-        )
-        .populate("monitorId", "name url type status")
-        .sort({ startedAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-
-      Incident.countDocuments(filter),
-    ]);
 
     return NextResponse.json(
       {
         success: true,
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-        },
-        data: incidents,
+        pagination: result.pagination,
+        data: result.data,
       },
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Incidents Error:", error);
 
     return NextResponse.json(

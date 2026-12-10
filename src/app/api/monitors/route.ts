@@ -1,12 +1,11 @@
 import connectDB from "@/lib/db";
 import mongoose from "mongoose";
+import { unstable_rethrow } from "next/navigation";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
-import {
-  canAccessProject,
-  getAccessibleProjectIds,
-} from "@/lib/auth/scoping";
+import { canAccessProject } from "@/lib/auth/scoping";
+import { getMonitorsList } from "@/lib/queries/monitors";
 import { Project, Monitor } from "@/models";
 
 export async function GET() {
@@ -16,32 +15,7 @@ export async function GET() {
       return auth.response;
     }
 
-    await connectDB();
-
-    const accessibleProjectIds = await getAccessibleProjectIds(auth.user);
-    if (accessibleProjectIds !== null && accessibleProjectIds.length === 0) {
-      return NextResponse.json(
-        {
-          success: true,
-          count: 0,
-          data: [],
-        },
-        { status: 200 },
-      );
-    }
-
-    const filter =
-      accessibleProjectIds === null
-        ? {}
-        : { projectId: { $in: accessibleProjectIds } };
-
-    const monitors = await Monitor.find(filter)
-      .select(
-        "projectId name url type interval timeout expectedStatusCodes status enabled failureCount nextCheckAt lastCheckedAt lastResponseTime createdAt updatedAt",
-      )
-      .populate("projectId", "name slug")
-      .sort({ createdAt: -1 })
-      .lean();
+    const monitors = await getMonitorsList(auth.user);
 
     return NextResponse.json(
       {
@@ -52,6 +26,7 @@ export async function GET() {
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Monitors Error:", error);
 
     return NextResponse.json(

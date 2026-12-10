@@ -53,11 +53,13 @@ interface CheckHistoryProps {
     data: MonitorCheckResult[];
     pagination: CheckHistoryPagination;
   };
+  refreshTrigger?: number;
 }
 
 export default function CheckHistory({
   monitorId,
   initialData,
+  refreshTrigger = 0,
 }: CheckHistoryProps) {
   const [checks, setChecks] = useState<MonitorCheckResult[]>(
     () => initialData?.data ?? [],
@@ -75,9 +77,10 @@ export default function CheckHistory({
   const [loading, setLoading] = useState(() => !initialData);
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(() => (initialData ? 0 : 1));
+  const effectiveRequestKey = requestKey + refreshTrigger;
 
   useEffect(() => {
-    if (requestKey === 0) {
+    if (effectiveRequestKey === 0) {
       return;
     }
 
@@ -117,7 +120,7 @@ export default function CheckHistory({
     void loadCheckHistory();
 
     return () => controller.abort();
-  }, [monitorId, pagination.page, requestKey]);
+  }, [effectiveRequestKey, monitorId, pagination.page]);
 
   const formatDate = (date: string) => {
     const parsed = new Date(date);

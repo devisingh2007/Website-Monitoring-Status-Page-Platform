@@ -1,0 +1,179 @@
+import mongoose from "mongoose";
+import type { AuthenticatedUser } from "@/lib/auth/guards";
+import { canAccessProject, getAccessibleProjectIds } from "@/lib/auth/scoping";
+import connectDB from "@/lib/db";
+import { Monitor } from "@/models";
+
+export interface SerializedMonitorProject {
+  _id: string;
+  name: string;
+  slug: string;
+  isActive?: boolean;
+}
+
+export interface SerializedMonitorItem {
+  _id: string;
+  projectId: SerializedMonitorProject | string;
+  name: string;
+  url: string;
+  type: "website" | "api";
+  interval: number;
+  timeout: number;
+  expectedStatusCodes: number[];
+  status: "operational" | "down" | "paused";
+  enabled: boolean;
+  failureCount: number;
+  nextCheckAt: string;
+  lastCheckedAt: string | null;
+  lastResponseTime: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MonitorDetailsResult =
+  | { ok: true; data: SerializedMonitorItem }
+  | { ok: false; status: 400 | 403 | 404; message: string };
+
+interface PopulatedProjectField {
+  _id: mongoose.Types.ObjectId;
+  name: string;
+  slug: string;
+  isActive?: boolean;
+  userId?: mongoose.Types.ObjectId | null;
+}
+
+interface RawMonitorDoc {
+  _id: mongoose.Types.ObjectId;
+  projectId: PopulatedProjectField | mongoose.Types.ObjectId;
+  name: string;
+  url: string;
+  type: "website" | "api";
+  interval: number;
+  timeout: number;
+  expectedStatusCodes?: number[];
+  status: "operational" | "down" | "paused";
+  enabled: boolean;
+  failureCount: number;
+  nextCheckAt: Date;
+  lastCheckedAt?: Date | null;
+  lastResponseTime?: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function serializeMonitor(
+  monitor: RawMonitorDoc,
+  includeIsActive = false,
+): SerializedMonitorItem {
+  const populatedProject =
+    monitor.projectId &&
+    typeof monitor.projectId === "object" &&
+    "name" in monitor.projectId
+      ? monitor.projectId
+      : null;
+
+  return {
+    _id: monitor._id.toString(),
+    projectId: populatedProject
+      ? {
+          _id: populatedProject._id.toString(),
+          name: populatedProject.name,
+          slug: populatedProject.slug,
+          ...(includeIsActive
+            ? { isActive: Boolean(populatedProject.isActive) }
+            : {}),
+        }
+      : monitor.projectId.toString(),
+    name: monitor.name,
+    url: monitor.url,
+    type: monitor.type,
+    interval: monitor.interval,
+    timeout: monitor.timeout,
+    expectedStatusCodes: [...(monitor.expectedStatusCodes ?? [])],
+    status: monitor.status,
+    enabled: monitor.enabled,
+    failureCount: monitor.failureCount,
+    nextCheckAt: new Date(monitor.nextCheckAt).toISOString(),
+    lastCheckedAt: monitor.lastCheckedAt
+      ? new Date(monitor.lastCheckedAt).toISOString()
+      : null,
+    lastResponseTime: monitor.lastResponseTime ?? null,
+    createdAt: new Date(monitor.createdAt).toISOString(),
+    updatedAt: new Date(monitor.updatedAt).toISOString(),
+  };
+}
+
+/**
+ * Loads all monitors accessible to the authenticated user with project metadata.
+ */
+export async function getMonitorsList(
+  user: AuthenticatedUser,
+): Promise<SerializedMonitorItem[]> {
+  await connectDB();
+
+  const accessibleProjectIds = await getAccessibleProjectIds(user);
+  if (accessibleProjectIds !== null && accessibleProjectIds.length === 0) {
+    return [];
+  }
+
+  const filter =
+    accessibleProjectIds === null
+      ? {}
+      : { projectId: { $in: accessibleProjectIds } };
+
+  const monitors = await Monitor.find(filter)
+    .select(
+      "projectId name url type interval timeout expectedStatusCodes status enabled failureCount nextCheckAt lastCheckedAt lastResponseTime createdAt updatedAt",
+    )
+    .populate("projectId", "name slug")
+    .sort({ createdAt: -1 })
+    .lean<RawMonitorDoc[]>();
+
+  return monitors.map((monitor) => serializeMonitor(monitor, false));
+}
+
+/**
+ * Loads a single monitor by ID with authorization verification.
+ */
+export async function getMonitorDetails(
+  user: AuthenticatedUser,
+  monitorId: string,
+): Promise<MonitorDetailsResult> {
+  if (!mongoose.Types.ObjectId.isValid(monitorId)) {
+    return { ok: false, status: 400, message: "Invalid monitor ID" };
+  }
+
+  await connectDB();
+
+  const monitor = await Monitor.findById(monitorId)
+    .populate("projectId", "name slug isActive userId")
+    .lean<RawMonitorDoc | null>();
+
+  if (!monitor) {
+    return { ok: false, status: 404, message: "Monitor not found" };
+  }
+
+  const populatedProject =
+    monitor.projectId &&
+    typeof monitor.projectId === "object" &&
+    "name" in monitor.projectId
+      ? monitor.projectId
+      : null;
+
+  const hasAccess =
+    user.role === "admin" ||
+    (populatedProject ? canAccessProject(user, populatedProject) : false);
+
+  if (!hasAccess) {
+    return {
+      ok: false,
+      status: 403,
+      message: "Forbidden: You do not have access to this monitor",
+    };
+  }
+
+  return {
+    ok: true,
+    data: serializeMonitor(monitor, true),
+  };
+}

@@ -1,12 +1,11 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import {Monitor,CheckResult,Incident,IncidentHistory} from "@/models";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
-import {
-  canAccessProject,
-  canAccessProjectById,
-} from "@/lib/auth/scoping";
+import { canAccessProjectById } from "@/lib/auth/scoping";
+import { getMonitorDetails } from "@/lib/queries/monitors";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
@@ -21,50 +20,25 @@ export async function GET(_request: Request,{ params }: RouteContext) {
       return auth.response;
     }
 
-    await connectDB();
-
     const { id } = await params;
+    const result = await getMonitorDetails(auth.user, id);
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!result.ok) {
       return NextResponse.json(
-        { success: false, message: "Invalid monitor ID" },
-        { status: 400 }
-      );
-    }
-
-    const monitor = await Monitor.findById(id)
-      .populate("projectId", "name slug isActive userId")
-      .lean();
-
-    if (!monitor) {
-      return NextResponse.json(
-        { success: false, message: "Monitor not found" },
-        { status: 404 }
-      );
-    }
-
-    const populatedProject = monitor.projectId as unknown as
-      | { userId?: mongoose.Types.ObjectId | string | null }
-      | null;
-    const hasAccess =
-      auth.user.role === "admin" ||
-      (populatedProject ? canAccessProject(auth.user, populatedProject) : false);
-
-    if (!hasAccess) {
-      return NextResponse.json(
-        { success: false, message: "Forbidden: You do not have access to this monitor" },
-        { status: 403 }
+        { success: false, message: result.message },
+        { status: result.status }
       );
     }
 
     return NextResponse.json(
       {
         success: true,
-        data: monitor,
+        data: result.data,
       },
       { status: 200 }
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET MONITOR ERROR:", error);
 
     return NextResponse.json(

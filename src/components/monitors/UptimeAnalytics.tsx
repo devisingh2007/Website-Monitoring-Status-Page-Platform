@@ -35,11 +35,13 @@ interface MonitorAnalyticsApiResponse {
 interface UptimeAnalyticsProps {
   monitorId: string;
   initialAnalytics?: MonitorAnalyticsPayload;
+  refreshTrigger?: number;
 }
 
 export default function UptimeAnalytics({
   monitorId,
   initialAnalytics,
+  refreshTrigger = 0,
 }: UptimeAnalyticsProps) {
   const [analyticsData, setAnalyticsData] =
     useState<MonitorAnalyticsPayload | null>(() => initialAnalytics ?? null);
@@ -49,9 +51,10 @@ export default function UptimeAnalytics({
   const [loading, setLoading] = useState(() => !initialAnalytics);
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(() => (initialAnalytics ? 0 : 1));
+  const effectiveRequestKey = requestKey + refreshTrigger;
 
   useEffect(() => {
-    if (requestKey === 0) {
+    if (effectiveRequestKey === 0) {
       return;
     }
 
@@ -94,7 +97,7 @@ export default function UptimeAnalytics({
     void loadUptimeAnalytics();
 
     return () => controller.abort();
-  }, [monitorId, requestKey, timeRange]);
+  }, [effectiveRequestKey, monitorId, timeRange]);
 
   const handleRangeChange = (nextRange: MonitorAnalyticsRange) => {
     if (nextRange === timeRange) {

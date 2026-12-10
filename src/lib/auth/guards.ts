@@ -1,6 +1,7 @@
 import { cache } from "react";
 import mongoose from "mongoose";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { User, type UserRole } from "@/models";
@@ -88,4 +89,23 @@ export async function requireAdmin(): Promise<AuthGuardResult> {
   }
 
   return auth;
+}
+
+/**
+ * Enforces authentication and role isolation for Server Component pages.
+ */
+export async function requirePageUser(
+  requiredRole: UserRole,
+): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  if (user.role !== requiredRole) {
+    redirect(user.role === "admin" ? "/admin" : "/dashboard");
+  }
+
+  return user;
 }

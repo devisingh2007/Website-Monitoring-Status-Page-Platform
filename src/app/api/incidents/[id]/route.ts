@@ -1,9 +1,11 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
-import { checkMonitorAccess, canAccessProjectById } from "@/lib/auth/scoping";
+import { checkMonitorAccess } from "@/lib/auth/scoping";
+import { getIncidentDetails } from "@/lib/queries/incidents";
 import { Incident, IncidentHistory } from "@/models";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
@@ -25,72 +27,25 @@ export async function GET(_request: Request, { params }: RouteContext) {
       return auth.response;
     }
 
-    await connectDB();
-
     const { id } = await params;
+    const result = await getIncidentDetails(auth.user, id, false);
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!result.ok) {
       return NextResponse.json(
-        { success: false, message: "Invalid incident ID" },
-        { status: 400 },
+        { success: false, message: result.message },
+        { status: result.status },
       );
-    }
-
-    const incident = await Incident.findById(id)
-      .populate("monitorId", "name url type status projectId")
-      .lean();
-
-    if (!incident) {
-      return NextResponse.json(
-        { success: false, message: "Incident not found" },
-        { status: 404 },
-      );
-    }
-
-    if (auth.user.role !== "admin") {
-      const populatedMonitor = incident.monitorId as unknown as
-        | { _id?: mongoose.Types.ObjectId; projectId?: mongoose.Types.ObjectId }
-        | mongoose.Types.ObjectId
-        | null;
-
-      let allowed = false;
-      if (
-        populatedMonitor &&
-        typeof populatedMonitor === "object" &&
-        "projectId" in populatedMonitor &&
-        populatedMonitor.projectId
-      ) {
-        allowed = await canAccessProjectById(auth.user, populatedMonitor.projectId);
-      } else if (populatedMonitor) {
-        const rawMonitorId =
-          typeof populatedMonitor === "object" && "_id" in populatedMonitor && populatedMonitor._id
-            ? populatedMonitor._id
-            : populatedMonitor;
-        const access = rawMonitorId
-          ? await checkMonitorAccess(auth.user, rawMonitorId.toString())
-          : { exists: false as const };
-        allowed = access.exists && access.allowed;
-      }
-
-      if (!allowed) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Forbidden: You do not have access to this incident",
-          },
-          { status: 403 },
-        );
-      }
     }
 
     return NextResponse.json(
       {
         success: true,
-        data: incident,
+        data: result.incident,
       },
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Incident By ID Error:", error);
 
     return NextResponse.json(

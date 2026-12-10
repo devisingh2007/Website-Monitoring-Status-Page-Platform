@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
@@ -6,7 +7,7 @@ import {
   isDuplicateKeyError,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
-import { getProjectScopeFilter } from "@/lib/auth/scoping";
+import { getProjectsList } from "@/lib/queries/projects";
 import { Project } from "@/models";
 
 export async function GET() {
@@ -16,12 +17,7 @@ export async function GET() {
       return auth.response;
     }
 
-    await connectDB();
-
-    const projects = await Project.find(getProjectScopeFilter(auth.user))
-      .select("userId name description slug isActive createdAt updatedAt")
-      .sort({ createdAt: -1 })
-      .lean();
+    const projects = await getProjectsList(auth.user);
 
     return NextResponse.json(
       {
@@ -32,6 +28,7 @@ export async function GET() {
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Get projects Error", error);
 
     return NextResponse.json(

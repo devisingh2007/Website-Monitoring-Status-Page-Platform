@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
@@ -7,6 +8,7 @@ import {
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
 import { canAccessProject } from "@/lib/auth/scoping";
+import { getProjectDetails } from "@/lib/queries/projects";
 import { Monitor, Project } from "@/models";
 
 type RouteContext = {
@@ -20,80 +22,29 @@ export async function GET(_request: Request, { params }: RouteContext) {
       return auth.response;
     }
 
-    await connectDB();
-
     const { id } = await params;
+    const result = await getProjectDetails(auth.user, id);
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!result.ok) {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid project ID",
+          message: result.message,
         },
-        { status: 400 },
+        { status: result.status },
       );
     }
-
-    const project = await Project.findById(id).lean();
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project not found",
-        },
-        { status: 404 },
-      );
-    }
-
-    if (!canAccessProject(auth.user, project)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Forbidden: You do not have access to this project",
-        },
-        { status: 403 },
-      );
-    }
-
-    const monitors = await Monitor.find({
-      projectId: id,
-    })
-      .select(
-        "projectId name url type interval timeout expectedStatusCodes status enabled failureCount nextCheckAt lastCheckedAt lastResponseTime createdAt updatedAt",
-      )
-      .sort({ createdAt: -1 })
-      .lean();
-
-    let operational = 0;
-    let down = 0;
-    let paused = 0;
-    for (const monitor of monitors) {
-      if (monitor.status === "operational") operational += 1;
-      else if (monitor.status === "down") down += 1;
-      else if (monitor.status === "paused") paused += 1;
-    }
-
-    const stats = {
-      total: monitors.length,
-      operational,
-      down,
-      paused,
-    };
 
     return NextResponse.json(
       {
         success: true,
         message: "Project details fetched successfully",
-        data: {
-          project,
-          monitors,
-          stats,
-        },
+        data: result.data,
       },
       { status: 200 },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET Project Details Error:", error);
 
     return NextResponse.json(
