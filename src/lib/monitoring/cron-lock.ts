@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CronLock } from "@/models";
+import CronLock from "@/models/CronLock";
 
 const LOCK_ID = "monitor-check";
 const LOCK_DURATION = 3 * 60 * 1000;
@@ -7,7 +7,7 @@ const LOCK_DURATION = 3 * 60 * 1000;
 export async function acquireCronLock() {
   const ownerToken = randomUUID();
   const now = new Date();
-const expiresAt=new Date(now.getTime()+LOCK_DURATION);
+  const expiresAt = new Date(now.getTime() + LOCK_DURATION);
   try {
     const lock = await CronLock.findOneAndUpdate(
       {
@@ -21,19 +21,12 @@ const expiresAt=new Date(now.getTime()+LOCK_DURATION);
         },
       },
       {
+        upsert: true,
         new: true,
       },
     );
 
-    if (lock) return ownerToken;
-
-    await CronLock.create({
-      _id: LOCK_ID,
-      ownerToken,
-      expiresAt,
-    });
-
-    return ownerToken;
+    return lock ? ownerToken : null;
   } catch (error) {
     const mongoError = error as { code?: number };
     if (mongoError.code === 11000) return null;

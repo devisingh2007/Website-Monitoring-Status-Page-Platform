@@ -109,6 +109,13 @@ async function handleCronMonitorCheck(request: Request) {
         ),
       );
 
+      const failedUpdates: Array<{
+        updateOne: {
+          filter: { _id: (typeof monitors)[number]["_id"]; enabled: true };
+          update: { $set: { nextCheckAt: Date } };
+        };
+      }> = [];
+
       for (let j = 0; j < settled.length; j++) {
         const outcome = settled[j];
         const monitor = batch[j];
@@ -131,16 +138,18 @@ async function handleCronMonitorCheck(request: Request) {
             reason instanceof MonitorCheckError && reason.statusCode === 409;
 
           if (!isLockConflict) {
-            await Monitor.updateOne(
-              { _id: monitor._id, enabled: true },
-              {
-                $set: {
-                  nextCheckAt: new Date(
-                    cronScheduleAnchor.getTime() + monitor.interval * 1000,
-                  ),
+            failedUpdates.push({
+              updateOne: {
+                filter: { _id: monitor._id, enabled: true },
+                update: {
+                  $set: {
+                    nextCheckAt: new Date(
+                      cronScheduleAnchor.getTime() + monitor.interval * 1000,
+                    ),
+                  },
                 },
               },
-            );
+            });
           }
 
           results.push({
@@ -151,6 +160,10 @@ async function handleCronMonitorCheck(request: Request) {
               reason instanceof Error ? reason.message : "Health check failed",
           });
         }
+      }
+
+      if (failedUpdates.length > 0) {
+        await Monitor.bulkWrite(failedUpdates, { ordered: false });
       }
     }
 

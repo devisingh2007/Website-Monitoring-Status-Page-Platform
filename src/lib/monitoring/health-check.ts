@@ -22,11 +22,6 @@ interface HealthCheckOptions {
   maxRedirects?: number;
 }
 
-const MAX_RESPONSE_BYTES = 1024 * 1024;
-
-
-
-
 function requestWithPinnedIp(
   targetUrl: URL,
   pinnedIp: string,
@@ -34,19 +29,15 @@ function requestWithPinnedIp(
   method: HttpMethod,
   timeout: number
 ): Promise<{ statusCode: number; locationHeader?: string }> {
-
   return new Promise((resolve, reject) => {
-
- 
+    let settled = false;
     const isHttps = targetUrl.protocol === "https:";
     const client = isHttps ? https : http;
 
-  
     const port = targetUrl.port
       ? Number(targetUrl.port)
       : isHttps ? 443 : 80;
 
-    
     const request = client.request(
       {
         host: pinnedIp,
@@ -55,56 +46,44 @@ function requestWithPinnedIp(
         path: targetUrl.pathname + targetUrl.search,
         method,
         timeout,
-
-       
         ...(isHttps ? { servername: targetUrl.hostname } : {}),
-
         headers: {
           Host: targetUrl.host,
           "User-Agent": "ArgusSiteSentinel-Monitor/1.0",
           Accept: "*/*",
         },
       },
-
       (response) => {
+        if (settled) {
+          response.destroy();
+          return;
+        }
+        settled = true;
 
-     
-        let receivedBytes = 0;
+        const location = response.headers.location;
+        const result = {
+          statusCode: response.statusCode ?? 0,
+          locationHeader: Array.isArray(location) ? location[0] : location,
+        };
 
-        response.on("data", (chunk: Buffer) => {
-          receivedBytes += chunk.length;
-
-         
-          if (receivedBytes > MAX_RESPONSE_BYTES) {
-            request.destroy(
-              new Error("Response size limit exceeded (1MB)")
-            );
-          }
-        });
-
-        
-        response.on("end", () => {
-
-          const location = response.headers.location;
-
-          resolve({
-            statusCode: response.statusCode ?? 0,
-            locationHeader: Array.isArray(location)
-              ? location[0]
-              : location,
-          });
-        });
-
-        response.on("error", reject);
+        // Headers are sufficient for status/redirect checks; abort body download immediately
+        response.destroy();
+        request.destroy();
+        resolve(result);
       }
     );
 
-   
     request.on("timeout", () => {
+      if (settled) return;
+      settled = true;
       request.destroy(new Error("REQUEST_TIMEOUT"));
     });
 
-    request.on("error", reject);
+    request.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
 
     request.end();
   });
@@ -146,7 +125,15 @@ export async function performHealthCheck({
       const parsedUrl = new URL(currentUrl);
 
     
-      const remainingTime = Math.max(500,timeout - (Date.now() - startTime));
+      const remainingTime = timeout - (Date.now() - startTime);
+      if (remainingTime <= 0) {
+        return {
+          status: "failure",
+          statusCode: null,
+          responseTime: Date.now() - startTime,
+          errorMessage: "Request timed out",
+        };
+      }
 
     
       const response = await requestWithPinnedIp(

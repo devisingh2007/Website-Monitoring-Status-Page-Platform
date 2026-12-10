@@ -48,6 +48,26 @@ function isPublicUnicastIp(
   }
 }
 
+const DNS_LOOKUP_TIMEOUT_MS = 3000;
+
+async function lookupWithTimeout(hostname: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      lookup(hostname, { all: true }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error("DNS_TIMEOUT"));
+        }, DNS_LOOKUP_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export async function validateMonitorTarget(
   input: string
 ): Promise<ValidatedTarget> {
@@ -110,7 +130,7 @@ export async function validateMonitorTarget(
     const addresses = ipaddr.isValid(hostname)
       ? [hostname]
       : (
-          await lookup(hostname, { all: true })
+          await lookupWithTimeout(hostname)
         ).map((record) => record.address);
 
     if (addresses.length === 0) {
@@ -147,7 +167,14 @@ export async function validateMonitorTarget(
       family: chosenFamily,
       normalizedUrl: url.toString(),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "DNS_TIMEOUT") {
+      return {
+        valid: false,
+        message: "DNS resolution timed out",
+      };
+    }
+
     return {
       valid: false,
       message: "Invalid URL or hostname",

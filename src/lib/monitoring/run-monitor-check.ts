@@ -46,7 +46,9 @@ export async function runMonitorCheck(
       $set: { lockedUntil: lockExpiry },
     },
     { new: true },
-  );
+  )
+    .select("name url timeout expectedStatusCodes failureCount status interval")
+    .lean();
 
   if (!monitor) {
     const existing = await Monitor.findById(monitorId)
@@ -83,6 +85,8 @@ export async function runMonitorCheck(
     );
   }
 
+  let lockCleared = false;
+
   try {
     const result = await performHealthCheck({
       url: monitor.url,
@@ -91,15 +95,6 @@ export async function runMonitorCheck(
     });
 
     const checkedAt = new Date();
-
-    const checkResult = await CheckResult.create({
-      monitorId: monitor._id,
-      status: result.status,
-      statusCode: result.statusCode,
-      responseTime: result.responseTime,
-      errorMessage: result.errorMessage ?? undefined,
-      checkedAt,
-    });
 
     const nextFailureCount =
       result.status === "success" ? 0 : monitor.failureCount + 1;
@@ -117,19 +112,36 @@ export async function runMonitorCheck(
       scheduleAnchor.getTime() + monitor.interval * 1000,
     );
 
-    const updatedMonitor = await Monitor.findOneAndUpdate(
-      { _id: monitor._id, enabled: true },
-      {
-        $set: {
-          failureCount: nextFailureCount,
-          status: nextStatus,
-          lastCheckedAt: checkedAt,
-          lastResponseTime: result.responseTime,
-          nextCheckAt,
+    const [checkResult, updatedMonitor] = await Promise.all([
+      CheckResult.create({
+        monitorId: monitor._id,
+        status: result.status,
+        statusCode: result.statusCode,
+        responseTime: result.responseTime,
+        errorMessage: result.errorMessage ?? undefined,
+        checkedAt,
+      }),
+      Monitor.findOneAndUpdate(
+        { _id: monitor._id, enabled: true },
+        {
+          $set: {
+            failureCount: nextFailureCount,
+            status: nextStatus,
+            lastCheckedAt: checkedAt,
+            lastResponseTime: result.responseTime,
+            nextCheckAt,
+            lockedUntil: null,
+          },
         },
-      },
-      { new: true },
-    );
+        { new: true },
+      )
+        .select("status")
+        .lean(),
+    ]);
+
+    if (updatedMonitor) {
+      lockCleared = true;
+    }
 
     // If monitor was paused or deleted while check was in flight, skip incident changes
     if (!updatedMonitor) {
@@ -149,6 +161,7 @@ export async function runMonitorCheck(
     try {
       incidentResult = await manageMonitorIncident({
         monitorId: monitor._id.toString(),
+        monitorName: monitor.name,
         monitorStatus: updatedMonitor.status,
         errorMessage: result.errorMessage,
       });
@@ -171,9 +184,11 @@ export async function runMonitorCheck(
       incidentError,
     };
   } finally {
-    await Monitor.updateOne(
-      { _id: monitor._id, lockedUntil: activeLockExpiry },
-      { $set: { lockedUntil: null } },
-    );
+    if (!lockCleared) {
+      await Monitor.updateOne(
+        { _id: monitor._id, lockedUntil: activeLockExpiry },
+        { $set: { lockedUntil: null } },
+      );
+    }
   }
 }

@@ -1,15 +1,20 @@
+import mongoose from "mongoose";
 import connectDB from "../db";
-import { Incident, IncidentHistory, Monitor } from "@/models";
+import Incident, { type IncidentLook } from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
+import Monitor from "@/models/Monitor";
 import { runWithOptionalTransaction } from "../with-optional-transaction";
 
 interface IncidentManagerOptions {
   monitorId: string;
+  monitorName?: string;
   monitorStatus: "operational" | "down" | "paused";
   errorMessage?: string | null;
 }
 
 export async function manageMonitorIncident({
   monitorId,
+  monitorName,
   monitorStatus,
   errorMessage,
 }: IncidentManagerOptions) {
@@ -21,22 +26,16 @@ export async function manageMonitorIncident({
     | "incident_resolved"
     | "no_action" = "no_action";
 
-  let incidentId: string | null = null;
+  let resultIncident: (IncidentLook & { _id: mongoose.Types.ObjectId }) | null =
+    null;
 
   try {
     await runWithOptionalTransaction(async (session) => {
-      const monitorQuery = Monitor.findById(monitorId);
-      const monitor = session
-        ? await monitorQuery.session(session)
-        : await monitorQuery;
-
-      if (!monitor) {
-        throw new Error("Monitor not found");
-      }
+      const monitorObjectId = new mongoose.Types.ObjectId(monitorId);
 
       // Exclude manual incidents so automatic health checks do not auto-resolve them
       const openQuery = Incident.findOne({
-        monitorId: monitor._id,
+        monitorId: monitorObjectId,
         isManual: { $ne: true },
         status: { $ne: "resolved" },
       });
@@ -47,15 +46,29 @@ export async function manageMonitorIncident({
       if (monitorStatus === "down") {
         if (openIncident) {
           action = "existing_incident";
-          incidentId = openIncident._id.toString();
+          resultIncident = openIncident.toObject();
           return;
+        }
+
+        let resolvedMonitorName = monitorName;
+        if (!resolvedMonitorName) {
+          const monitorQuery = Monitor.findById(monitorObjectId)
+            .select("name")
+            .lean();
+          const monitor = session
+            ? await monitorQuery.session(session)
+            : await monitorQuery;
+          if (!monitor) {
+            throw new Error("Monitor not found");
+          }
+          resolvedMonitorName = monitor.name;
         }
 
         const [incident] = await Incident.create(
           [
             {
-              monitorId: monitor._id,
-              title: `${monitor.name} is down`,
+              monitorId: monitorObjectId,
+              title: `${resolvedMonitorName} is down`,
               description:
                 errorMessage || "Monitor failed consecutive health checks",
               severity: "critical",
@@ -79,7 +92,7 @@ export async function manageMonitorIncident({
         );
 
         action = "incident_created";
-        incidentId = incident._id.toString();
+        resultIncident = incident.toObject();
         return;
       }
 
@@ -101,15 +114,13 @@ export async function manageMonitorIncident({
         );
 
         action = "incident_resolved";
-        incidentId = openIncident._id.toString();
+        resultIncident = openIncident.toObject();
       }
     });
 
-    const incident = incidentId ? await Incident.findById(incidentId) : null;
-
     return {
       action,
-      incident,
+      incident: resultIncident,
     };
   } catch (error) {
     const mongoError = error as {
