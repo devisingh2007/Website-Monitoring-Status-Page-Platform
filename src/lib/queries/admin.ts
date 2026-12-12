@@ -1,3 +1,4 @@
+import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import { CACHE_TAGS } from "@/lib/cache-tags";

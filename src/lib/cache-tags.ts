@@ -1,3 +1,4 @@
+import "server-only";
 import { revalidateTag, updateTag } from "next/cache";
 
 export const CACHE_TAGS = {

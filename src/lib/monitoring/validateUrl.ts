@@ -1,4 +1,5 @@
 
+import "server-only";
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
 /**

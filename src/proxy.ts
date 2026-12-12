@@ -1,5 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
+import {
+  AUTH_COOKIE_NAME,
+  getSessionCookieOptions,
+  shouldRefreshSession,
+  signSessionToken,
+  verifySessionToken,
+  type SessionPayload,
+} from "@/lib/auth/session";
 
 const PROTECTED_CLIENT_PREFIXES = [
   "/dashboard",
@@ -16,6 +23,33 @@ function isProtectedClientPath(pathname: string): boolean {
   return PROTECTED_CLIENT_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
+}
+
+async function applySlidingSessionRefresh(
+  response: NextResponse,
+  session: SessionPayload,
+): Promise<NextResponse> {
+  if (!shouldRefreshSession(session)) {
+    return response;
+  }
+
+  try {
+    const refreshedToken = await signSessionToken({
+      id: session.sub,
+      email: session.email,
+      name: session.name,
+      role: session.role,
+      tokenVersion: session.tokenVersion,
+    });
+    response.cookies.set({
+      ...getSessionCookieOptions(),
+      value: refreshedToken,
+    });
+  } catch {
+    // Keep existing valid session cookie untouched if re-signing fails.
+  }
+
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -36,9 +70,10 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
 
-    return NextResponse.redirect(
+    const redirectResponse = NextResponse.redirect(
       new URL(session.role === "admin" ? "/admin" : "/dashboard", request.url),
     );
+    return applySlidingSessionRefresh(redirectResponse, session);
   }
 
   if (isAdminPath) {
@@ -49,10 +84,13 @@ export async function proxy(request: NextRequest) {
     }
 
     if (session.role !== "admin") {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      return applySlidingSessionRefresh(
+        NextResponse.redirect(new URL("/dashboard", request.url)),
+        session,
+      );
     }
 
-    return NextResponse.next();
+    return applySlidingSessionRefresh(NextResponse.next(), session);
   }
 
   if (isClientPath) {
@@ -63,10 +101,13 @@ export async function proxy(request: NextRequest) {
     }
 
     if (session.role === "admin") {
-      return NextResponse.redirect(new URL("/admin", request.url));
+      return applySlidingSessionRefresh(
+        NextResponse.redirect(new URL("/admin", request.url)),
+        session,
+      );
     }
 
-    return NextResponse.next();
+    return applySlidingSessionRefresh(NextResponse.next(), session);
   }
 
   return NextResponse.next();

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import {
   createAuthSessionResponse,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import User from "@/models/User";
 
 const updateProfileSchema = z.object({
@@ -44,9 +46,24 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "profile-update",
+      identifier: auth.user.id,
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const bodyResult = await parseJsonRequest(request);

@@ -11,6 +11,7 @@ import {
   isDuplicateKeyError,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
@@ -30,6 +31,11 @@ const registerSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const bodyResult = await parseJsonRequest(request);
     if (!bodyResult.ok) {
       return bodyResult.response;
@@ -63,12 +69,16 @@ export async function POST(request: Request) {
 
     const existingUser = await User.findOne({ email }).select("_id").lean();
     if (existingUser) {
+      // Security/UX tradeoff: returning a generic 400 avoids confirming whether
+      // an email address is registered, while slightly increasing ambiguity for
+      // users who forgot they already signed up.
       return NextResponse.json(
         {
           success: false,
-          message: "An account with this email already exists",
+          message:
+            "Unable to complete registration. Please check your details or try signing in.",
         },
-        { status: 409 },
+        { status: 400 },
       );
     }
 
@@ -97,9 +107,10 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          message: "An account with this email already exists",
+          message:
+            "Unable to complete registration. Please check your details or try signing in.",
         },
-        { status: 409 },
+        { status: 400 },
       );
     }
 

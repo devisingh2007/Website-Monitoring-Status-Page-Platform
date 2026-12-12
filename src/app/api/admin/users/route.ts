@@ -5,12 +5,14 @@ import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
 import { hashPassword } from "@/lib/auth/password";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import {
   emailFieldSchema,
   isDuplicateKeyError,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
 import { getAdminUsersData } from "@/lib/queries/admin";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import User from "@/models/User";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
@@ -74,9 +76,24 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAdmin();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "admin-users-create",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const bodyResult = await parseJsonRequest(request);

@@ -4,7 +4,9 @@ import { z } from "zod";
 import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Project from "@/models/Project";
 import User from "@/models/User";
 
@@ -42,9 +44,24 @@ interface PopulatedOwner {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAdmin();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "admin-projects-update",
+      identifier: auth.user.id,
+      limit: 60,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const { id } = await params;

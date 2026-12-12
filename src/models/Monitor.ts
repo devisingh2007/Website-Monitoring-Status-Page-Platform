@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose, { Schema, Model, Types } from "mongoose";
 
 export type MonitorType = "website" | "api";

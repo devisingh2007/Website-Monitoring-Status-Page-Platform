@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
 import { getAccessibleMonitorIds } from "@/lib/auth/scoping";

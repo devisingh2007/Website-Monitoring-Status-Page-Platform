@@ -14,6 +14,7 @@ import {
 } from "@/lib/auth/route-helpers";
 import { safeCompareSecrets } from "@/lib/monitoring/cron-auth";
 import { getAdminSetupStatus } from "@/lib/queries/auth";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
@@ -61,6 +62,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const bodyResult = await parseJsonRequest(request);
     if (!bodyResult.ok) {
       return bodyResult.response;

@@ -3,8 +3,10 @@ import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import connectDB from "@/lib/db";
 import { getWorkspaceSettingsPayload } from "@/lib/queries/settings";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Settings, { SETTINGS_ID } from "@/models/Settings";
 
 const ALLOWED_INTERVALS = [300, 600, 900, 1200, 1500, 1800] as const;
@@ -135,9 +137,24 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAdmin();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "settings-update",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     let rawBody: unknown;

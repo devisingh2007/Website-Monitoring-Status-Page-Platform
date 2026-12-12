@@ -8,8 +8,11 @@ import IncidentHistory from "@/models/IncidentHistory";
 import Monitor from "@/models/Monitor";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { canAccessProjectById } from "@/lib/auth/scoping";
+import { validateMonitorTarget } from "@/lib/monitoring/validateUrl";
 import { getMonitorDetails } from "@/lib/queries/monitors";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
@@ -55,9 +58,24 @@ export async function GET(_request: Request,{ params }: RouteContext) {
 
 export async function PATCH(request: Request,{ params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "monitors-update",
+      identifier: auth.user.id,
+      limit: 60,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     await connectDB();
@@ -195,7 +213,18 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
         );
       }
 
-      monitor.url = parsedUrl.toString();
+      const targetValidation = await validateMonitorTarget(parsedUrl.toString());
+      if (!targetValidation.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: targetValidation.message,
+          },
+          { status: 400 }
+        );
+      }
+
+      monitor.url = targetValidation.normalizedUrl || parsedUrl.toString();
     }
 
     if (data.type !== undefined) {
@@ -357,11 +386,28 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
 // DELETE MONITOR
 // ==========================================
 
-export async function DELETE(_request: Request,{ params }: RouteContext) {
+export async function DELETE(request: Request,{ params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request, {
+      requireJsonContentType: false,
+    });
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "monitors-delete",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     await connectDB();

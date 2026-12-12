@@ -3,20 +3,39 @@ import { NextResponse } from "next/server";
 import { CACHE_TAGS, monitorTag, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
+import { enforceMutationRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { canAccessProjectById } from "@/lib/auth/scoping";
 import {
   MonitorCheckError,
   runMonitorCheck,
 } from "@/lib/monitoring/run-monitor-check";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Monitor from "@/models/Monitor";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function POST(_request: Request, { params }: RouteContext) {
+export async function POST(request: Request, { params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request, {
+      requireJsonContentType: false,
+    });
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "monitors-manual-check",
+      identifier: `${getClientIp(request)}:${auth.user.id}`,
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const { id } = await params;

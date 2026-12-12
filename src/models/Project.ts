@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose, { Model, Schema, Types } from "mongoose";
 
 export interface projectlook {

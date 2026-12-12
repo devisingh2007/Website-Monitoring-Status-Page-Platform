@@ -1,3 +1,4 @@
+import "server-only";
 import { cache } from "react";
 import mongoose, { type Types } from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";

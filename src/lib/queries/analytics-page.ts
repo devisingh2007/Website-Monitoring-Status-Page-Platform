@@ -1,3 +1,4 @@
+import "server-only";
 import { redirect } from "next/navigation";
 import type { AnalyticsInitialState } from "@/components/analytics/useAnalyticsData";
 import { getCurrentUser } from "@/lib/auth/guards";

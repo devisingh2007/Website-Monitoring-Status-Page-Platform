@@ -1,4 +1,6 @@
+import "server-only";
 import mongoose from "mongoose";
+import { getServerEnv } from "@/lib/env";
 
 interface MongooseCache {
   connection: typeof mongoose | null;
@@ -18,10 +20,7 @@ globalThis.mongooseCache = cached;
 
 
 async function connectDB(): Promise<typeof mongoose> {
-  const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) {
-    throw new Error("MONGODB_URI environment variable .env.local me set nahi hai");
-  }
+  const mongoUri = getServerEnv().MONGODB_URI;
 
   if (cached.connection) {
     return cached.connection;

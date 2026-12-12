@@ -1,3 +1,4 @@
+import "server-only";
 import { cache } from "react";
 import mongoose from "mongoose";
 import { cookies } from "next/headers";

@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose, { Model, Schema } from "mongoose";
 
 export type UserRole = "admin" | "client";

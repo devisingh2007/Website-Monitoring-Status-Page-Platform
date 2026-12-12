@@ -13,7 +13,9 @@ import {
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
 import { canAccessProject } from "@/lib/auth/scoping";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { getProjectDetails } from "@/lib/queries/projects";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
 
@@ -63,11 +65,28 @@ export async function GET(_request: Request, { params }: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request, {
+      requireJsonContentType: false,
+    });
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "projects-delete",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     await connectDB();
@@ -142,9 +161,24 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "projects-update",
+      identifier: auth.user.id,
+      limit: 60,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const { id } = await params;

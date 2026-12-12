@@ -1,9 +1,12 @@
 import type { UserRole } from "@/models/User";
+import { getAuthSecret } from "@/lib/auth/auth-env";
 
 export const AUTH_COOKIE_NAME = "argus_auth_token";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export const SESSION_REFRESH_THRESHOLD_SECONDS = Math.floor(
+  SESSION_TTL_SECONDS / 2,
+); // Refresh sliding session once past half of its 7-day lifetime
 
-const MIN_SECRET_LENGTH = 32;
 const MAX_TOKEN_LENGTH = 4096;
 const BASE64URL_REGEX = /^[A-Za-z0-9_-]+$/;
 const textEncoder = new TextEncoder();
@@ -25,16 +28,6 @@ export interface SessionPayload {
   tokenVersion: number;
   iat: number;
   exp: number;
-}
-
-function getAuthSecret(): string {
-  const secret = process.env.AUTH_SECRET?.trim();
-  if (!secret || secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(
-      `AUTH_SECRET environment variable must be set and at least ${MIN_SECRET_LENGTH} characters long.`,
-    );
-  }
-  return secret;
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -253,6 +246,14 @@ export async function verifySessionToken(
   }
 
   return payload;
+}
+
+export function shouldRefreshSession(
+  payload: SessionPayload,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): boolean {
+  const ageSeconds = nowSeconds - payload.iat;
+  return ageSeconds >= SESSION_REFRESH_THRESHOLD_SECONDS;
 }
 
 export function getSessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {

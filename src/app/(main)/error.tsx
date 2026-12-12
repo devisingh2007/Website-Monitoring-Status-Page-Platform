@@ -24,7 +24,8 @@ export default function MainWorkspaceError({
         Unable to load workspace view
       </h2>
       <p className="mt-2 text-sm text-slate-500">
-        {error.message || "An unexpected error occurred while loading this page."}
+        An unexpected error occurred while loading this page. Please try again.
+        {error.digest ? ` Reference ID: ${error.digest}` : ""}
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button

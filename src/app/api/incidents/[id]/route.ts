@@ -4,9 +4,11 @@ import mongoose from "mongoose";
 import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { getIncidentDetails } from "@/lib/queries/incidents";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Incident from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
@@ -62,9 +64,24 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "incidents-update",
+      identifier: auth.user.id,
+      limit: 60,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     await connectDB();
@@ -309,11 +326,28 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
   try {
+    const csrfError = enforceSameOrigin(request, {
+      requireJsonContentType: false,
+    });
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "incidents-delete",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     await connectDB();

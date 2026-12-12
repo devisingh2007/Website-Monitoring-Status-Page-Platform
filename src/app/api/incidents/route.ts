@@ -4,8 +4,10 @@ import mongoose from "mongoose";
 import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { getIncidentsList } from "@/lib/queries/incidents";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Incident from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
@@ -58,9 +60,24 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "incidents-create",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     let body: Record<string, unknown>;

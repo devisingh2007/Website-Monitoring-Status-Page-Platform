@@ -1,4 +1,6 @@
+import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { getServerEnv } from "@/lib/env";
 
 function sha256Digest(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();
@@ -22,10 +24,7 @@ function extractBearerToken(authorizationHeader: string | null): string | null {
 }
 
 export function verifyCronHeaderSecret(request: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  if (!cronSecret) {
-    return false;
-  }
+  const cronSecret = getServerEnv().CRON_SECRET;
 
   const headerSecret = request.headers.get("x-cron-secret")?.trim();
   if (headerSecret && safeCompareSecrets(headerSecret, cronSecret)) {

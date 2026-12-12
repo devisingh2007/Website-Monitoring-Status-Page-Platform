@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose from "mongoose";
 import connectDB from "../db";
 import CheckResult from "@/models/CheckResult";

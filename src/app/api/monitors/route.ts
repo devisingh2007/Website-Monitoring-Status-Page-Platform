@@ -10,8 +10,11 @@ import {
 } from "@/lib/cache-tags";
 import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { canAccessProject } from "@/lib/auth/scoping";
+import { validateMonitorTarget } from "@/lib/monitoring/validateUrl";
 import { getMonitorsList } from "@/lib/queries/monitors";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
 
@@ -49,9 +52,24 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "monitors-create",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const bodyResult = await parseJsonRequest(request);
@@ -150,6 +168,17 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           message: "Only valid HTTP and HTTPS URLs are supported.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const targetValidation = await validateMonitorTarget(parsedUrl.toString());
+    if (!targetValidation.valid) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: targetValidation.message,
         },
         { status: 400 }
       );
@@ -260,7 +289,7 @@ export async function POST(request: NextRequest) {
     const monitor = await Monitor.create({
       projectId: new mongoose.Types.ObjectId(projectId),
       name: monitorName,
-      url: parsedUrl.toString(),
+      url: targetValidation.normalizedUrl || parsedUrl.toString(),
       type: validatedType,
       interval,
       timeout,

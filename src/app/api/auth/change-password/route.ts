@@ -9,6 +9,7 @@ import {
   createRateLimitResponse,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
@@ -31,6 +32,11 @@ const changePasswordSchema = z
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;

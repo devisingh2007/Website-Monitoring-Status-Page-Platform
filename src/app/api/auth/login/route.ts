@@ -9,6 +9,7 @@ import {
   emailFieldSchema,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
@@ -24,6 +25,11 @@ const loginSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const bodyResult = await parseJsonRequest(request);
     if (!bodyResult.ok) {
       return bodyResult.response;

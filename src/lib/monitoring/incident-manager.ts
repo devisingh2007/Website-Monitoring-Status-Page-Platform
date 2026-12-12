@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose from "mongoose";
 import connectDB from "../db";
 import Incident, { type IncidentLook } from "@/models/Incident";

@@ -1,3 +1,4 @@
+import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";

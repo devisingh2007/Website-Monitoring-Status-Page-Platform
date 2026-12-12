@@ -1,3 +1,4 @@
+import "server-only";
 import mongoose, { Model, Schema } from "mongoose";
 
 export const SETTINGS_ID = "workspace-settings";

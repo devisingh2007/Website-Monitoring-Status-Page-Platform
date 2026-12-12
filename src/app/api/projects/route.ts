@@ -8,11 +8,13 @@ import {
 } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
+import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import {
   isDuplicateKeyError,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
 import { getProjectsList } from "@/lib/queries/projects";
+import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Project from "@/models/Project";
 
 export async function GET() {
@@ -48,9 +50,24 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const csrfError = enforceSameOrigin(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
+    }
+
+    const rateLimitError = await enforceMutationRateLimit({
+      scope: "projects-create",
+      identifier: auth.user.id,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (rateLimitError) {
+      return rateLimitError;
     }
 
     const bodyResult = await parseJsonRequest(request);
