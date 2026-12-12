@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Activity, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -33,6 +33,7 @@ interface SettingsApiResponse {
 interface WorkspaceSettingsPanelProps {
   initialData?: WorkspaceSettings;
   initialSystem?: SettingsSystemInfo;
+  hideHeader?: boolean;
 }
 
 const SETTINGS_UPDATED_FORMATTER = new Intl.DateTimeFormat("en-IN", {
@@ -104,6 +105,7 @@ const TIMEZONE_OPTIONS: Array<{ label: string; value: SupportedTimezone }> = [
 export default function WorkspaceSettingsPanel({
   initialData,
   initialSystem,
+  hideHeader = false,
 }: WorkspaceSettingsPanelProps) {
   const [form, setForm] = useState<WorkspaceSettings>(
     () => initialData ?? DEFAULT_SETTINGS,
@@ -285,32 +287,46 @@ export default function WorkspaceSettingsPanel({
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {/* Header */}
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-            <Settings size={24} />
+      {!hideHeader ? (
+        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+              <Settings size={24} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Global Workspace Settings
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">
+                Configure platform defaults, alert preferences, retention, and
+                maintenance mode.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Global Workspace Settings
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Configure platform defaults, alert preferences, retention, and
-              maintenance mode.
-            </p>
-          </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={handleReload}
-          disabled={loading || saving}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-          Reload
-        </button>
-      </header>
+          <button
+            type="button"
+            onClick={handleReload}
+            disabled={loading || saving}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            Reload
+          </button>
+        </header>
+      ) : (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleReload}
+            disabled={loading || saving}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            Reload
+          </button>
+        </div>
+      )}
 
       {/* Banners */}
       {error && (
@@ -740,31 +756,33 @@ export default function WorkspaceSettingsPanel({
                 />
               </label>
 
-              <div>
-                <label
-                  htmlFor="maintenance-message"
-                  className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Maintenance Notice
-                </label>
-                <textarea
-                  id="maintenance-message"
-                  rows={3}
-                  maxLength={300}
-                  value={form.maintenanceMessage}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      maintenanceMessage: e.target.value,
-                    }))
-                  }
-                  placeholder="Scheduled database upgrade in progress..."
-                  className="w-full resize-none rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                />
-                <p className="mt-1 text-right text-xs text-slate-400">
-                  {form.maintenanceMessage.length}/300
-                </p>
-              </div>
+              <Activity mode={form.maintenanceMode ? "visible" : "hidden"}>
+                <div>
+                  <label
+                    htmlFor="maintenance-message"
+                    className="mb-2 block text-sm font-semibold text-slate-700"
+                  >
+                    Maintenance Notice
+                  </label>
+                  <textarea
+                    id="maintenance-message"
+                    rows={3}
+                    maxLength={300}
+                    value={form.maintenanceMessage}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        maintenanceMessage: e.target.value,
+                      }))
+                    }
+                    placeholder="Scheduled database upgrade in progress..."
+                    className="w-full resize-none rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                  <p className="mt-1 text-right text-xs text-slate-400">
+                    {form.maintenanceMessage.length}/300
+                  </p>
+                </div>
+              </Activity>
             </div>
           </section>
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toggleMonitorEnabledAction } from "@/app/(main)/monitors/actions";
 import {
   Activity,
   AlertTriangle,
@@ -111,6 +112,20 @@ export default function MonitorDetailsClient({
 
   const [monitor, setMonitor] = useState<SerializedMonitorItem | null>(
     initialMonitor,
+  );
+  const [optimisticMonitor, setOptimisticMonitor] = useOptimistic(
+    monitor,
+    (
+      current,
+      next: { enabled: boolean; status: "operational" | "paused" },
+    ) =>
+      current
+        ? {
+            ...current,
+            enabled: next.enabled,
+            status: next.status,
+          }
+        : current,
   );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(initialError);
@@ -225,51 +240,57 @@ export default function MonitorDetailsClient({
     }
   }
 
-  async function handleTogglePause() {
-    if (!monitor || togglingStatus) return;
+  function handleTogglePause() {
+    if (!optimisticMonitor || togglingStatus) return;
 
-    const nextEnabled = !monitor.enabled;
+    const nextEnabled = !optimisticMonitor.enabled;
+    const nextStatus: "operational" | "paused" = nextEnabled
+      ? "operational"
+      : "paused";
 
-    try {
-      setTogglingStatus(true);
-      setActionFeedback(null);
+    setTogglingStatus(true);
+    setActionFeedback(null);
 
-      const response = await fetch(`/api/monitors/${monitorId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ enabled: nextEnabled }),
-      });
+    startTransition(async () => {
+      setOptimisticMonitor({ enabled: nextEnabled, status: nextStatus });
 
-      const result = await response.json();
+      try {
+        const result = await toggleMonitorEnabledAction(monitorId, nextEnabled);
+        if (!result.ok) {
+          throw new Error(result.message);
+        }
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Failed to update monitor state");
+        setMonitor((prev) =>
+          prev
+            ? {
+                ...prev,
+                enabled: result.enabled,
+                status: result.status,
+                ...(result.enabled ? { failureCount: 0 } : {}),
+              }
+            : prev,
+        );
+        setActionFeedback({
+          type: "success",
+          message: nextEnabled
+            ? "Monitoring resumed. Status set to operational."
+            : "Monitoring paused.",
+        });
+      } catch (err) {
+        setActionFeedback({
+          type: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Failed to update monitor state",
+        });
+      } finally {
+        setTogglingStatus(false);
       }
-
-      setActionFeedback({
-        type: "success",
-        message: nextEnabled
-          ? "Monitoring resumed. Status set to operational."
-          : "Monitoring paused.",
-      });
-
-      await fetchMonitorDetails();
-    } catch (err) {
-      setActionFeedback({
-        type: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Failed to update monitor state",
-      });
-    } finally {
-      setTogglingStatus(false);
-    }
+    });
   }
 
-  if (error || !monitor) {
+  if (error || !optimisticMonitor) {
     return (
       <div className="rounded-xl border border-red-200 bg-white p-8 text-center">
         <AlertTriangle className="mx-auto mb-3 text-red-500" size={30} />
@@ -303,28 +324,29 @@ export default function MonitorDetailsClient({
     );
   }
 
-  const projectId = getProjectId(monitor.projectId);
+  const activeMonitor = optimisticMonitor;
+  const projectId = getProjectId(activeMonitor.projectId);
 
   const configuration = [
     {
       label: "Monitor Type",
-      value: monitor.type.toUpperCase(),
+      value: activeMonitor.type.toUpperCase(),
     },
     {
       label: "Check Interval",
-      value: `${monitor.interval / 60} minutes`,
+      value: `${activeMonitor.interval / 60} minutes`,
     },
     {
       label: "Request Timeout",
-      value: `${monitor.timeout / 1000} seconds`,
+      value: `${activeMonitor.timeout / 1000} seconds`,
     },
     {
       label: "Failure Count",
-      value: String(monitor.failureCount),
+      value: String(activeMonitor.failureCount),
     },
     {
       label: "Monitoring Enabled",
-      value: monitor.enabled ? "Yes" : "No",
+      value: activeMonitor.enabled ? "Yes" : "No",
     },
   ];
 
@@ -348,16 +370,16 @@ export default function MonitorDetailsClient({
 
             <div className="min-w-0">
               <h1 className="truncate text-2xl font-bold text-slate-900">
-                {monitor.name}
+                {activeMonitor.name}
               </h1>
 
               <a
-                href={monitor.url}
+                href={activeMonitor.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-sm text-slate-500 hover:text-blue-600"
               >
-                <span className="truncate">{monitor.url}</span>
+                <span className="truncate">{activeMonitor.url}</span>
                 <ExternalLink size={13} className="shrink-0" />
               </a>
             </div>
@@ -367,9 +389,9 @@ export default function MonitorDetailsClient({
             <button
               type="button"
               onClick={() => void handleRunCheckNow()}
-              disabled={!monitor.enabled || checking || togglingStatus}
+              disabled={!activeMonitor.enabled || checking || togglingStatus}
               title={
-                monitor.enabled
+                activeMonitor.enabled
                   ? "Run an immediate health check"
                   : "Resume monitoring to run a manual check"
               }
@@ -385,18 +407,18 @@ export default function MonitorDetailsClient({
 
             <button
               type="button"
-              onClick={() => void handleTogglePause()}
+              onClick={handleTogglePause}
               disabled={togglingStatus || checking}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {togglingStatus ? (
                 <Loader2 size={16} className="animate-spin" />
-              ) : monitor.enabled ? (
+              ) : activeMonitor.enabled ? (
                 <PauseCircle size={16} className="text-amber-600" />
               ) : (
                 <PlayCircle size={16} className="text-emerald-600" />
               )}
-              {monitor.enabled ? "Pause" : "Resume"}
+              {activeMonitor.enabled ? "Pause" : "Resume"}
             </button>
 
             <button
@@ -413,7 +435,7 @@ export default function MonitorDetailsClient({
             </button>
 
             <Link
-              href={`/monitors/${monitor._id}/edit`}
+              href={`/monitors/${activeMonitor._id}/edit`}
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
             >
               <Pencil size={16} />
@@ -473,18 +495,18 @@ export default function MonitorDetailsClient({
 
             <div className="mt-3 flex items-center gap-3">
               <div
-                className={`rounded-xl p-3 ${getStatusStyle(monitor.status)}`}
+                className={`rounded-xl p-3 ${getStatusStyle(activeMonitor.status)}`}
               >
-                {getStatusIcon(monitor.status)}
+                {getStatusIcon(activeMonitor.status)}
               </div>
 
               <div>
                 <h2 className="text-xl font-bold capitalize text-slate-900">
-                  {monitor.status}
+                  {activeMonitor.status}
                 </h2>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  {monitor.enabled
+                  {activeMonitor.enabled
                     ? "Monitor is enabled"
                     : "Monitor is disabled"}
                 </p>
@@ -494,10 +516,10 @@ export default function MonitorDetailsClient({
 
           <span
             className={`inline-flex w-fit items-center rounded-full px-4 py-2 text-sm font-semibold capitalize ${getStatusStyle(
-              monitor.status,
+              activeMonitor.status,
             )}`}
           >
-            {monitor.status}
+            {activeMonitor.status}
           </span>
         </div>
       </section>
@@ -513,8 +535,8 @@ export default function MonitorDetailsClient({
           </div>
 
           <p className="mt-4 text-3xl font-bold text-slate-900">
-            {monitor.lastResponseTime !== null
-              ? `${monitor.lastResponseTime} ms`
+            {activeMonitor.lastResponseTime !== null
+              ? `${activeMonitor.lastResponseTime} ms`
               : "N/A"}
           </p>
         </div>
@@ -526,8 +548,8 @@ export default function MonitorDetailsClient({
           </div>
 
           <p className="mt-4 text-lg font-bold text-slate-900">
-            {monitor.lastCheckedAt
-              ? formatMonitorDate(monitor.lastCheckedAt)
+            {activeMonitor.lastCheckedAt
+              ? formatMonitorDate(activeMonitor.lastCheckedAt)
               : "Not checked yet"}
           </p>
         </div>
@@ -541,8 +563,8 @@ export default function MonitorDetailsClient({
           </div>
 
           <p className="mt-4 text-lg font-bold text-slate-900">
-            {monitor.enabled
-              ? formatMonitorDate(monitor.nextCheckAt)
+            {activeMonitor.enabled
+              ? formatMonitorDate(activeMonitor.nextCheckAt)
               : "Disabled"}
           </p>
         </div>
@@ -550,14 +572,14 @@ export default function MonitorDetailsClient({
 
       {/* Response Time Analytics */}
       <ResponseTimeChart
-        monitorId={monitor._id}
+        monitorId={activeMonitor._id}
         initialAnalytics={initialAnalytics}
         refreshTrigger={checkRefreshTrigger}
       />
 
       {/* Uptime Analytics */}
       <UptimeAnalytics
-        monitorId={monitor._id}
+        monitorId={activeMonitor._id}
         initialAnalytics={initialAnalytics}
         refreshTrigger={checkRefreshTrigger}
       />
@@ -601,7 +623,7 @@ export default function MonitorDetailsClient({
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {monitor.expectedStatusCodes.map((code) => (
+          {activeMonitor.expectedStatusCodes.map((code) => (
             <span
               key={code}
               className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700"
@@ -625,12 +647,12 @@ export default function MonitorDetailsClient({
         <div className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <p className="font-semibold text-slate-900">
-              {getProjectName(monitor.projectId)}
+              {getProjectName(activeMonitor.projectId)}
             </p>
 
-            {typeof monitor.projectId === "object" && (
+            {typeof activeMonitor.projectId === "object" && (
               <p className="mt-1 text-sm text-slate-500">
-                {monitor.projectId.slug}
+                {activeMonitor.projectId.slug}
               </p>
             )}
           </div>
@@ -648,7 +670,7 @@ export default function MonitorDetailsClient({
       </section>
 
       <CheckHistory
-        monitorId={monitor._id}
+        monitorId={activeMonitor._id}
         initialData={initialHistory}
         refreshTrigger={checkRefreshTrigger}
       />
@@ -661,14 +683,14 @@ export default function MonitorDetailsClient({
           <div>
             <p className="text-xs text-slate-400">Created At</p>
             <p className="mt-1 text-sm text-slate-700">
-              {formatMonitorDate(monitor.createdAt)}
+              {formatMonitorDate(activeMonitor.createdAt)}
             </p>
           </div>
 
           <div>
             <p className="text-xs text-slate-400">Last Updated</p>
             <p className="mt-1 text-sm text-slate-700">
-              {formatMonitorDate(monitor.updatedAt)}
+              {formatMonitorDate(activeMonitor.updatedAt)}
             </p>
           </div>
         </div>
@@ -705,11 +727,11 @@ export default function MonitorDetailsClient({
               </p>
 
               <p className="mt-2 font-semibold text-red-900">
-                {monitor.name}
+                {activeMonitor.name}
               </p>
 
               <p className="mt-1 break-all text-xs text-red-700">
-                {monitor.url}
+                {activeMonitor.url}
               </p>
             </div>
 

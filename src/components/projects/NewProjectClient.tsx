@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
+import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { Loader2, Save } from "lucide-react";
+import {
+  createProjectAction,
+  type CreateProjectActionState,
+} from "@/app/(main)/projects/actions";
 
 function generateSlug(value: string): string {
   return value
@@ -13,19 +17,47 @@ function generateSlug(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function CreateProjectSubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {pending ? (
+        <>
+          <Loader2 size={17} className="animate-spin" />
+          Creating...
+        </>
+      ) : (
+        <>
+          <Save size={17} />
+          Create Project
+        </>
+      )}
+    </button>
+  );
+}
+
+const INITIAL_STATE: CreateProjectActionState = { error: "" };
+
 /**
- * Interactive client form for creating a new monitoring project.
+ * Interactive client form for creating a new monitoring project via Server Action.
  */
 export default function NewProjectClient() {
-  const router = useRouter();
+  const [state, formAction] = useActionState(
+    createProjectAction,
+    INITIAL_STATE,
+  );
 
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [description, setDescription] = useState("");
+  const [name, setName] = useState(state.fields?.name ?? "");
+  const [slug, setSlug] = useState(state.fields?.slug ?? "");
+  const [description, setDescription] = useState(
+    state.fields?.description ?? "",
+  );
   const [slugEdited, setSlugEdited] = useState(false);
-
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   function handleNameChange(value: string) {
     setName(value);
@@ -35,46 +67,9 @@ export default function NewProjectClient() {
     }
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await fetch("/api/projects", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name,
-          slug,
-          description,
-        }),
-      });
-
-      const result = (await response.json()) as {
-        success: boolean;
-        message?: string;
-      };
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Failed to create project");
-      }
-
-      router.push("/projects");
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <form
-      onSubmit={handleSubmit}
+      action={formAction}
       className="space-y-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
     >
       {/* Project Name */}
@@ -88,6 +83,7 @@ export default function NewProjectClient() {
 
         <input
           id="name"
+          name="name"
           type="text"
           value={name}
           onChange={(e) => handleNameChange(e.target.value)}
@@ -114,6 +110,7 @@ export default function NewProjectClient() {
 
         <input
           id="slug"
+          name="slug"
           type="text"
           value={slug}
           onChange={(e) => {
@@ -141,6 +138,7 @@ export default function NewProjectClient() {
 
         <textarea
           id="description"
+          name="description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Describe what this project monitors..."
@@ -155,9 +153,12 @@ export default function NewProjectClient() {
       </div>
 
       {/* Error */}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
+      {state.error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {state.error}
         </div>
       )}
 
@@ -170,23 +171,7 @@ export default function NewProjectClient() {
           Cancel
         </Link>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? (
-            <>
-              <Loader2 size={17} className="animate-spin" />
-              Creating...
-            </>
-          ) : (
-            <>
-              <Save size={17} />
-              Create Project
-            </>
-          )}
-        </button>
+        <CreateProjectSubmitButton />
       </div>
     </form>
   );

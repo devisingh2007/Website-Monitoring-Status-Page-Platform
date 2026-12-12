@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   Activity,
@@ -191,11 +192,13 @@ function UptimeHistoryChart({ data }: { data: UptimeTrendPoint[] }) {
 interface DashboardClientProps {
   initialData: DashboardData;
   initialUpdatedAt?: string;
+  hideHeader?: boolean;
 }
 
 export default function DashboardClient({
   initialData,
   initialUpdatedAt = "",
+  hideHeader = false,
 }: DashboardClientProps) {
   const [data, setData] = useState<DashboardData>(initialData);
   const [refreshing, setRefreshing] = useState(false);
@@ -267,38 +270,55 @@ export default function DashboardClient({
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       {/* Header */}
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+      {!hideHeader ? (
+        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
 
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
-              Monitoring Workspace
-            </span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
+                Monitoring Workspace
+              </span>
+            </div>
+
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+              Dashboard Overview
+            </h1>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Monitor your websites and APIs from one place.
+            </p>
           </div>
 
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            Dashboard Overview
-          </h1>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Monitor your websites and APIs from one place.
-          </p>
+          <button
+            type="button"
+            onClick={() => void fetchDashboard()}
+            disabled={refreshing}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "animate-spin" : ""}
+            />
+            Refresh Data
+          </button>
+        </header>
+      ) : (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => void fetchDashboard()}
+            disabled={refreshing}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "animate-spin" : ""}
+            />
+            Refresh Data
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => void fetchDashboard()}
-          disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <RefreshCw
-            size={16}
-            className={refreshing ? "animate-spin" : ""}
-          />
-          Refresh Data
-        </button>
-      </header>
+      )}
 
       {/* Error */}
       {error && (
@@ -489,9 +509,13 @@ export default function DashboardClient({
                   className="flex items-start justify-between gap-4 p-5 transition hover:bg-slate-50"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-800">
+                    <Link
+                      href={`/incidents/${incident._id}`}
+                      prefetch={true}
+                      className="block truncate text-sm font-semibold text-slate-800 hover:text-blue-600"
+                    >
                       {incident.title}
-                    </p>
+                    </Link>
 
                     <p className="mt-1 text-xs text-slate-500">
                       {incident.monitorId?.name ?? "Unknown monitor"}
@@ -559,9 +583,19 @@ export default function DashboardClient({
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-800">
-                        {check.monitorId?.name ?? "Unknown monitor"}
-                      </p>
+                      {check.monitorId?._id ? (
+                        <Link
+                          href={`/monitors/${check.monitorId._id}`}
+                          prefetch={true}
+                          className="block truncate text-sm font-semibold text-slate-800 hover:text-blue-600"
+                        >
+                          {check.monitorId.name}
+                        </Link>
+                      ) : (
+                        <p className="truncate text-sm font-semibold text-slate-800">
+                          Unknown monitor
+                        </p>
+                      )}
 
                       <p className="mt-1 text-xs text-slate-500">
                         {check.statusCode

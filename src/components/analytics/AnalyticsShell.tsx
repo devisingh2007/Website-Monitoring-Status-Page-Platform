@@ -120,6 +120,7 @@ export default function AnalyticsShell({
             <Link
               key={tab.href}
               href={tabHref}
+              prefetch={true}
               className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 active
                   ? "bg-blue-600 !text-white shadow-sm"
