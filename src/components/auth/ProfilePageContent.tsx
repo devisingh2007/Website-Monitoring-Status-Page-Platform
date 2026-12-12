@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import AccountSecurityPanel from "@/components/auth/AccountSecurityPanel";
 import { getCurrentUser } from "@/lib/auth/guards";
-import type { UserRole } from "@/models";
+import type { UserRole } from "@/models/User";
 
 interface ProfilePageContentProps {
   requiredRole: UserRole;

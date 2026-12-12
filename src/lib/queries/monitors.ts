@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
 import { canAccessProject, getAccessibleProjectIds } from "@/lib/auth/scoping";
 import connectDB from "@/lib/db";
-import { Monitor } from "@/models";
+import Monitor from "@/models/Monitor";
+import "@/models/Project";
 
 export interface SerializedMonitorProject {
   _id: string;

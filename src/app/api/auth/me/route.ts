@@ -5,7 +5,7 @@ import {
   createAuthSessionResponse,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
-import { User } from "@/models";
+import User from "@/models/User";
 
 const updateProfileSchema = z.object({
   name: z

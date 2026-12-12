@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
 import { canAccessProject, getProjectScopeFilter } from "@/lib/auth/scoping";
 import connectDB from "@/lib/db";
-import { Monitor, Project } from "@/models";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
 import type { Project as ProjectType, ProjectMonitor } from "@/types/project";
 
 export interface SerializedProject extends ProjectType {

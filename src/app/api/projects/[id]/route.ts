@@ -9,7 +9,8 @@ import {
 } from "@/lib/auth/route-helpers";
 import { canAccessProject } from "@/lib/auth/scoping";
 import { getProjectDetails } from "@/lib/queries/projects";
-import { Monitor, Project } from "@/models";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
 
 type RouteContext = {
   params: Promise<{ id: string }>;

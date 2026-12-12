@@ -1,7 +1,9 @@
 import { cache } from "react";
 import mongoose, { type Types } from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
-import { Monitor, Project, type UserRole } from "@/models";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
+import type { UserRole } from "@/models/User";
 
 export function getProjectScopeFilter(
   user: AuthenticatedUser,

@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
@@ -9,7 +9,8 @@ import {
   isDuplicateKeyError,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
-import { Monitor, Project, User } from "@/models";
+import { getAdminUsersData } from "@/lib/queries/admin";
+import User from "@/models/User";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
 
@@ -28,10 +29,6 @@ const createUserSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 export async function GET(request: Request) {
   try {
     const auth = await requireAdmin();
@@ -39,146 +36,32 @@ export async function GET(request: Request) {
       return auth.response;
     }
 
-    await connectDB();
-
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search")?.trim() ?? "";
-    const role = searchParams.get("role") || "all";
-    const status = searchParams.get("status") || "all";
-    const page = Number(searchParams.get("page") || 1);
-    const limit = Number(searchParams.get("limit") || 20);
+    const result = await getAdminUsersData({
+      search: searchParams.get("search") ?? "",
+      role: searchParams.get("role") || "all",
+      status: searchParams.get("status") || "all",
+      page: Number(searchParams.get("page") || 1),
+      limit: Number(searchParams.get("limit") || 20),
+    });
 
-    if (
-      !Number.isInteger(page) ||
-      !Number.isInteger(limit) ||
-      page < 1 ||
-      limit < 1 ||
-      limit > 50
-    ) {
+    if (!result.ok) {
       return NextResponse.json(
-        { success: false, message: "Invalid pagination parameters" },
-        { status: 400, headers: NO_STORE_HEADERS },
+        { success: false, message: result.message },
+        { status: result.status, headers: NO_STORE_HEADERS },
       );
-    }
-
-    if (!["all", "admin", "client"].includes(role)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid role filter" },
-        { status: 400, headers: NO_STORE_HEADERS },
-      );
-    }
-
-    if (!["all", "active", "disabled"].includes(status)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid status filter" },
-        { status: 400, headers: NO_STORE_HEADERS },
-      );
-    }
-
-    const filter: Record<string, unknown> = {};
-    if (role !== "all") {
-      filter.role = role;
-    }
-    if (status === "active") {
-      filter.isActive = true;
-    } else if (status === "disabled") {
-      filter.isActive = false;
-    }
-    if (search) {
-      const escaped = escapeRegex(search.slice(0, 80));
-      filter.$or = [
-        { name: { $regex: escaped, $options: "i" } },
-        { email: { $regex: escaped, $options: "i" } },
-      ];
-    }
-
-    const skip = (page - 1) * limit;
-
-    const [users, total] = await Promise.all([
-      User.find(filter)
-        .select("name email role isActive lastLoginAt createdAt updatedAt")
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      User.countDocuments(filter),
-    ]);
-
-    const userObjectIds = users.map(
-      (user) => new mongoose.Types.ObjectId(user._id.toString()),
-    );
-
-    const projectCountByUser = new Map<string, number>();
-    const monitorCountByUser = new Map<string, number>();
-
-    if (userObjectIds.length > 0) {
-      const projects = await Project.find({ userId: { $in: userObjectIds } })
-        .select("_id userId")
-        .lean();
-
-      const projectOwnerMap = new Map<string, string>();
-      const projectIds: mongoose.Types.ObjectId[] = [];
-
-      for (const project of projects) {
-        const ownerId = project.userId?.toString();
-        if (!ownerId) continue;
-        projectCountByUser.set(
-          ownerId,
-          (projectCountByUser.get(ownerId) ?? 0) + 1,
-        );
-        projectOwnerMap.set(project._id.toString(), ownerId);
-        projectIds.push(project._id);
-      }
-
-      if (projectIds.length > 0) {
-        const monitorAgg = await Monitor.aggregate<{
-          _id: mongoose.Types.ObjectId;
-          count: number;
-        }>([
-          { $match: { projectId: { $in: projectIds } } },
-          { $group: { _id: "$projectId", count: { $sum: 1 } } },
-        ]);
-
-        for (const row of monitorAgg) {
-          const ownerId = projectOwnerMap.get(row._id.toString());
-          if (ownerId) {
-            monitorCountByUser.set(
-              ownerId,
-              (monitorCountByUser.get(ownerId) ?? 0) + row.count,
-            );
-          }
-        }
-      }
     }
 
     return NextResponse.json(
       {
         success: true,
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-        },
-        data: users.map((user) => {
-          const id = user._id.toString();
-          return {
-            id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            isActive: user.isActive,
-            lastLoginAt: user.lastLoginAt,
-            createdAt: user.createdAt,
-            updatedAt: user.updatedAt,
-            projectCount: projectCountByUser.get(id) ?? 0,
-            monitorCount: monitorCountByUser.get(id) ?? 0,
-          };
-        }),
+        pagination: result.pagination,
+        data: result.data,
       },
       { status: 200, headers: NO_STORE_HEADERS },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET /api/admin/users Error:", error);
 
     return NextResponse.json(

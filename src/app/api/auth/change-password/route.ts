@@ -9,7 +9,7 @@ import {
   createRateLimitResponse,
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
-import { User } from "@/models";
+import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 

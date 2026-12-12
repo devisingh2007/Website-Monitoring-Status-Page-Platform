@@ -8,7 +8,7 @@ import {
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
 import { getProjectsList } from "@/lib/queries/projects";
-import { Project } from "@/models";
+import Project from "@/models/Project";
 
 export async function GET() {
   try {

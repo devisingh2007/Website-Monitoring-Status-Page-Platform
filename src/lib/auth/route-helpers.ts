@@ -4,7 +4,7 @@ import {
   getSessionCookieOptions,
   signSessionToken,
 } from "@/lib/auth/session";
-import type { UserRole } from "@/models";
+import type { UserRole } from "@/models/User";
 
 export const emailFieldSchema = z
   .string()

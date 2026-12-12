@@ -5,7 +5,9 @@ import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
 import { hashPassword } from "@/lib/auth/password";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
-import { Monitor, Project, User } from "@/models";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
+import User from "@/models/User";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
 

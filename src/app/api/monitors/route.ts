@@ -6,7 +6,8 @@ import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
 import { canAccessProject } from "@/lib/auth/scoping";
 import { getMonitorsList } from "@/lib/queries/monitors";
-import { Project, Monitor } from "@/models";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
 
 export async function GET() {
   try {

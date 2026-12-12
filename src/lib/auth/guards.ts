@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { User, type UserRole } from "@/models";
+import User, { type UserRole } from "@/models/User";
 import { AUTH_COOKIE_NAME, verifySessionToken } from "./session";
 
 export interface AuthenticatedUser {

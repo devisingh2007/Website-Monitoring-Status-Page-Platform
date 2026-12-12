@@ -1,5 +1,5 @@
 import connectDB from "@/lib/db";
-import { AuthRateLimit } from "@/models";
+import AuthRateLimit from "@/models/AuthRateLimit";
 
 export interface RateLimitInput {
   scope: string;

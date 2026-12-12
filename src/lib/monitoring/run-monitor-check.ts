@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import connectDB from "../db";
-import { CheckResult, Monitor } from "@/models";
+import CheckResult from "@/models/CheckResult";
+import Monitor from "@/models/Monitor";
 import { performHealthCheck } from "./health-check";
 import { manageMonitorIncident } from "./incident-manager";
 
