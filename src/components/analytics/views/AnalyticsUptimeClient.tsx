@@ -228,6 +228,7 @@ export default function AnalyticsUptimeClient(props: AnalyticsInitialState) {
                           <td className="px-5 py-4">
                             <Link
                               href={`/monitors/${m._id}`}
+                              prefetch={false}
                               className="font-semibold text-slate-900 hover:text-blue-600"
                             >
                               {m.name}

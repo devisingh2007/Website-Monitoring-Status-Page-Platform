@@ -600,6 +600,7 @@ export default function HistoryClient({
                         <>
                           <Link
                             href={`/monitors/${check.monitorId._id}`}
+                            prefetch={false}
                             className="block truncate text-sm font-semibold text-slate-900 transition hover:text-blue-600"
                           >
                             {check.monitorId.name}

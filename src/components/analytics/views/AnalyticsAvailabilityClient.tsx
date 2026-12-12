@@ -239,6 +239,7 @@ export default function AnalyticsAvailabilityClient(
                         <td className="px-5 py-3.5">
                           <Link
                             href={`/monitors/${m._id}`}
+                            prefetch={false}
                             className="font-semibold text-slate-900 hover:text-blue-600"
                           >
                             {m.name}

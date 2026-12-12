@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
-import type { AuthenticatedUser } from "@/lib/auth/guards";
+import type { UserRole } from "@/models/User";
 import Navbar from "./Navbar";
 
 export interface SidebarRenderProps {
@@ -12,7 +12,9 @@ export interface SidebarRenderProps {
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
-  user: AuthenticatedUser;
+  panelRole: UserRole;
+  greetingSlot: React.ReactNode;
+  userMenuSlot: React.ReactNode;
   renderSidebar: (props: SidebarRenderProps) => React.ReactNode;
 }
 
@@ -21,7 +23,9 @@ interface DashboardLayoutProps {
  */
 export default function DashboardLayout({
   children,
-  user,
+  panelRole,
+  greetingSlot,
+  userMenuSlot,
   renderSidebar,
 }: DashboardLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -69,7 +73,12 @@ export default function DashboardLayout({
           desktopSidebarCollapsed ? "lg:ml-20" : "lg:ml-70"
         }`}
       >
-        <Navbar user={user} onMenuClick={() => setMobileSidebarOpen(true)} />
+        <Navbar
+          panelRole={panelRole}
+          greetingSlot={greetingSlot}
+          userMenuSlot={userMenuSlot}
+          onMenuClick={() => setMobileSidebarOpen(true)}
+        />
 
         <main className="min-w-0 p-5 sm:p-6 lg:p-8">{children}</main>
       </div>

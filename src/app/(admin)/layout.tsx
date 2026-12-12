@@ -1,26 +1,11 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import AdminDashboardLayout from "@/components/layout/AdminDashboardLayout";
-import DashboardSkeleton from "@/components/layout/DashboardSkeleton";
-import { getCurrentUser } from "@/lib/auth/guards";
-
-async function AuthenticatedAdminShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  if (user.role !== "admin") {
-    redirect("/dashboard");
-  }
-
-  return <AdminDashboardLayout user={user}>{children}</AdminDashboardLayout>;
-}
+import {
+  NavbarGreetingSkeleton,
+  NavbarMenuSkeleton,
+  NavbarUserGreeting,
+  NavbarUserMenu,
+} from "@/components/layout/NavbarUserSlot";
 
 export default function AdminLayout({
   children,
@@ -28,8 +13,19 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<DashboardSkeleton label="Loading admin console..." />}>
-      <AuthenticatedAdminShell>{children}</AuthenticatedAdminShell>
-    </Suspense>
+    <AdminDashboardLayout
+      greetingSlot={
+        <Suspense fallback={<NavbarGreetingSkeleton />}>
+          <NavbarUserGreeting requiredRole="admin" />
+        </Suspense>
+      }
+      userMenuSlot={
+        <Suspense fallback={<NavbarMenuSkeleton />}>
+          <NavbarUserMenu requiredRole="admin" />
+        </Suspense>
+      }
+    >
+      {children}
+    </AdminDashboardLayout>
   );
 }

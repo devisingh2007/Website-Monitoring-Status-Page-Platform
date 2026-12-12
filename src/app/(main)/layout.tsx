@@ -1,36 +1,12 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import ClientDashboardLayout from "@/components/layout/ClientDashboardLayout";
-import DashboardSkeleton from "@/components/layout/DashboardSkeleton";
-import { getCurrentUser } from "@/lib/auth/guards";
-import { getOpenIncidentCount } from "@/lib/queries/incidents";
-
-async function AuthenticatedShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  if (user.role === "admin") {
-    redirect("/admin");
-  }
-
-  const openIncidentCount = await getOpenIncidentCount(user);
-
-  return (
-    <ClientDashboardLayout
-      user={user}
-      initialOpenIncidentCount={openIncidentCount}
-    >
-      {children}
-    </ClientDashboardLayout>
-  );
-}
+import {
+  NavbarGreetingSkeleton,
+  NavbarMenuSkeleton,
+  NavbarUserGreeting,
+  NavbarUserMenu,
+} from "@/components/layout/NavbarUserSlot";
+import SidebarIncidentBadge from "@/components/layout/SidebarIncidentBadge";
 
 export default function Layout({
   children,
@@ -38,8 +14,24 @@ export default function Layout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<DashboardSkeleton label="Loading workspace..." />}>
-      <AuthenticatedShell>{children}</AuthenticatedShell>
-    </Suspense>
+    <ClientDashboardLayout
+      greetingSlot={
+        <Suspense fallback={<NavbarGreetingSkeleton />}>
+          <NavbarUserGreeting requiredRole="client" />
+        </Suspense>
+      }
+      userMenuSlot={
+        <Suspense fallback={<NavbarMenuSkeleton />}>
+          <NavbarUserMenu requiredRole="client" />
+        </Suspense>
+      }
+      incidentBadgeSlot={
+        <Suspense fallback={null}>
+          <SidebarIncidentBadge />
+        </Suspense>
+      }
+    >
+      {children}
+    </ClientDashboardLayout>
   );
 }

@@ -9,18 +9,14 @@ export const metadata: Metadata = {
   title: "Account Access",
 };
 
-async function RedirectIfAuthenticated({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function RedirectIfAuthenticated() {
   const user = await getCurrentUser();
 
   if (user) {
     redirect(user.role === "admin" ? "/admin" : "/dashboard");
   }
 
-  return <>{children}</>;
+  return null;
 }
 
 export default function AuthLayout({
@@ -30,6 +26,10 @@ export default function AuthLayout({
 }>) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-50 px-4 py-10">
+      <Suspense fallback={null}>
+        <RedirectIfAuthenticated />
+      </Suspense>
+
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link
@@ -56,15 +56,7 @@ export default function AuthLayout({
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <Suspense
-            fallback={
-              <div className="flex min-h-48 items-center justify-center text-sm text-slate-500">
-                Loading...
-              </div>
-            }
-          >
-            <RedirectIfAuthenticated>{children}</RedirectIfAuthenticated>
-          </Suspense>
+          {children}
         </div>
       </div>
     </div>

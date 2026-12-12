@@ -431,6 +431,7 @@ export default function IncidentsClient({
                     <td className="px-5 py-4">
                       <Link
                         href={`/incidents/${incident._id}`}
+                        prefetch={false}
                         className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-50"
                       >
                         View

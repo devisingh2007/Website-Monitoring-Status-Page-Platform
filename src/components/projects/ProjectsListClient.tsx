@@ -229,6 +229,7 @@ export default function ProjectsListClient({
 
                 <Link
                   href={`/projects/${project._id}`}
+                  prefetch={false}
                   className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-blue-600 transition hover:text-blue-800"
                 >
                   View details

@@ -1,9 +1,7 @@
-
 "use client";
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   BarChart3,
@@ -15,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import SidebarNavLink from "./SidebarNavLink";
 
 const navigation = [
   {
@@ -44,16 +43,14 @@ const navigation = [
 interface SidebarProps {
   collapsed?: boolean;
   onToggle?: () => void;
-  openIncidentCount?: number;
+  incidentBadge?: React.ReactNode;
 }
 
 export default function Sidebar({
   collapsed = false,
   onToggle,
-  openIncidentCount = 0,
+  incidentBadge,
 }: SidebarProps) {
-  const pathname = usePathname();
-
   return (
     <aside className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[min(280px,85vw)] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ${collapsed ? "lg:w-20" : "lg:w-70"}`}>
       {/* Logo */}
@@ -104,33 +101,15 @@ export default function Sidebar({
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
-
-                const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
-
                 return (
-                  <Link
+                  <SidebarNavLink
                     key={item.href}
                     href={item.href}
-                    title={collapsed ? item.name : undefined}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-all ${collapsed ? "lg:justify-center" : ""} ${
-                      isActive
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon size={19} strokeWidth={1.8} className="shrink-0" />
-
-                    <span className={collapsed ? "lg:hidden" : ""}>{item.name}</span>
-
-                    {item.name === "Incidents" && openIncidentCount > 0 && (
-                      <span className={`ml-auto rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-600 ${collapsed ? "lg:hidden" : ""}`}>
-                        {openIncidentCount > 99 ? "99+" : openIncidentCount}
-                      </span>
-                    )}
-                  </Link>
+                    name={item.name}
+                    collapsed={collapsed}
+                    icon={<Icon size={19} strokeWidth={1.8} className="shrink-0" />}
+                    badge={item.name === "Incidents" ? incidentBadge : undefined}
+                  />
                 );
               })}
             </div>

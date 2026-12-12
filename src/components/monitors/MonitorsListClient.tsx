@@ -364,6 +364,7 @@ export default function MonitorsListClient({
                         <div className="min-w-0">
                           <Link
                             href={`/monitors/${monitor._id}`}
+                            prefetch={false}
                             className="font-semibold text-slate-900 hover:text-blue-600"
                           >
                             {monitor.name}

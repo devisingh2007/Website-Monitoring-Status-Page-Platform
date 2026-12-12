@@ -1,24 +1,27 @@
 "use client";
 
-import type { AuthenticatedUser } from "@/lib/auth/guards";
 import AdminSidebar from "./AdminSidebar";
 import DashboardLayout from "./DashboardLayout";
 
 interface AdminDashboardLayoutProps {
   children: React.ReactNode;
-  user: AuthenticatedUser;
+  greetingSlot: React.ReactNode;
+  userMenuSlot: React.ReactNode;
 }
 
 /**
- * Renders the admin console layout without bundling client sidebar polling logic.
+ * Renders the admin console shell immediately while user info streams into navbar slots.
  */
 export default function AdminDashboardLayout({
   children,
-  user,
+  greetingSlot,
+  userMenuSlot,
 }: AdminDashboardLayoutProps) {
   return (
     <DashboardLayout
-      user={user}
+      panelRole="admin"
+      greetingSlot={greetingSlot}
+      userMenuSlot={userMenuSlot}
       renderSidebar={({ collapsed, onToggle }) => (
         <AdminSidebar collapsed={collapsed} onToggle={onToggle} />
       )}

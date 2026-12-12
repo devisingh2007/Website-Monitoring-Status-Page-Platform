@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,6 +13,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
+import SidebarNavLink from "./SidebarNavLink";
 
 const adminNavigation = [
   {
@@ -73,8 +73,6 @@ export default function AdminSidebar({
   collapsed = false,
   onToggle,
 }: AdminSidebarProps) {
-  const pathname = usePathname();
-
   return (
     <aside
       className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[min(280px,85vw)] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ${
@@ -149,30 +147,15 @@ export default function AdminSidebar({
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const isActive = item.exact
-                  ? pathname === item.href
-                  : pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
-
                 return (
-                  <Link
+                  <SidebarNavLink
                     key={item.href}
                     href={item.href}
-                    title={collapsed ? item.name : undefined}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-                      collapsed ? "lg:justify-center" : ""
-                    } ${
-                      isActive
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon size={19} strokeWidth={1.8} className="shrink-0" />
-                    <span className={collapsed ? "lg:hidden" : ""}>
-                      {item.name}
-                    </span>
-                  </Link>
+                    name={item.name}
+                    exact={item.exact}
+                    collapsed={collapsed}
+                    icon={<Icon size={19} strokeWidth={1.8} className="shrink-0" />}
+                  />
                 );
               })}
             </div>

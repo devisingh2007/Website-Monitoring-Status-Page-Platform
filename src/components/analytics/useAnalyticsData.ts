@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { buildAnalyticsHref } from "@/components/analytics/formatters";
 import type {
@@ -62,19 +62,21 @@ export function useAnalyticsData({
           throw new Error(result.message || "Failed to load analytics");
         }
 
-        setData(result.data);
-        setError("");
+        startTransition(() => {
+          setData(result.data ?? null);
+          setError("");
+          setLoading(false);
+        });
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") {
           return;
         }
-        setError(
-          err instanceof Error ? err.message : "Failed to load analytics",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
+        startTransition(() => {
+          setError(
+            err instanceof Error ? err.message : "Failed to load analytics",
+          );
           setLoading(false);
-        }
+        });
       }
     }
 
