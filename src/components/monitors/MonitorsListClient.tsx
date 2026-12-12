@@ -15,6 +15,7 @@ import {
   Search,
 } from "lucide-react";
 import type {
+  MonitorsListPagination,
   SerializedMonitorItem,
   SerializedMonitorProject,
 } from "@/lib/queries/monitors";
@@ -28,6 +29,7 @@ interface MonitorsApiResponse {
   success: boolean;
   message?: string;
   count?: number;
+  pagination?: MonitorsListPagination;
   data: SerializedMonitorItem[];
 }
 
@@ -60,27 +62,65 @@ function getStatusStyle(status: MonitorStatus) {
 
 interface MonitorsListClientProps {
   initialMonitors: SerializedMonitorItem[];
+  initialPagination?: MonitorsListPagination;
+  initialSearch?: string;
+  initialStatus?: string;
+  initialType?: string;
   hideHeader?: boolean;
 }
 
 export default function MonitorsListClient({
   initialMonitors,
+  initialPagination,
+  initialSearch = "",
+  initialStatus = "all",
+  initialType = "all",
   hideHeader = false,
 }: MonitorsListClientProps) {
   const [monitors, setMonitors] =
     useState<SerializedMonitorItem[]>(initialMonitors);
+  const [pagination, setPagination] = useState<MonitorsListPagination>(
+    initialPagination ?? {
+      page: 1,
+      limit: 12,
+      total: initialMonitors.length,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [search, setSearch] = useState(initialSearch);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
+    initialStatus === "operational" ||
+      initialStatus === "down" ||
+      initialStatus === "paused"
+      ? initialStatus
+      : "all",
+  );
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(
+    initialType === "website" || initialType === "api" ? initialType : "all",
+  );
 
-  async function handleRefresh() {
+  async function fetchMonitorsPage(
+    targetPage = pagination.page,
+    nextSearch = search,
+    nextStatus = statusFilter,
+    nextType = typeFilter,
+  ) {
     try {
       setRefreshing(true);
       setError("");
 
-      const response = await fetch("/api/monitors", {
+      const params = new URLSearchParams();
+      params.set("page", String(targetPage));
+      params.set("limit", String(pagination.limit));
+      if (nextSearch.trim()) params.set("search", nextSearch.trim());
+      if (nextStatus !== "all") params.set("status", nextStatus);
+      if (nextType !== "all") params.set("type", nextType);
+
+      const response = await fetch(`/api/monitors?${params.toString()}`, {
         cache: "no-store",
       });
 
@@ -91,11 +131,18 @@ export default function MonitorsListClient({
       }
 
       setMonitors(Array.isArray(result.data) ? result.data : []);
+      if (result.pagination) {
+        setPagination(result.pagination);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setRefreshing(false);
     }
+  }
+
+  async function handleRefresh() {
+    await fetchMonitorsPage(pagination.page, search, statusFilter, typeFilter);
   }
 
   const filteredMonitors = useMemo(() => {
@@ -449,6 +496,32 @@ export default function MonitorsListClient({
           </div>
         )}
       </section>
+
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600 shadow-sm">
+          <span>
+            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void fetchMonitorsPage(pagination.page - 1)}
+              disabled={refreshing || !pagination.hasPrevPage}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchMonitorsPage(pagination.page + 1)}
+              disabled={refreshing || !pagination.hasNextPage}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

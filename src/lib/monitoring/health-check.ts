@@ -7,6 +7,10 @@ import { validateMonitorTarget } from "./validateUrl";
 
 export type HttpMethod = "GET" | "HEAD" | "POST";
 
+export const HEALTH_CHECK_NETWORK_RETRIES = 1;
+export const HEALTH_CHECK_RETRY_BACKOFF_MS = 350;
+const MIN_RETRY_TIMEOUT_MS = 500;
+
 
 export interface HealthCheckResult {
   status: "success" | "failure";
@@ -21,6 +25,8 @@ interface HealthCheckOptions {
   method?: HttpMethod;
   expectedStatusCodes?: number[];
   maxRedirects?: number;
+  retries?: number;
+  retryBackoffMs?: number;
 }
 
 function requestWithPinnedIp(
@@ -92,29 +98,29 @@ function requestWithPinnedIp(
 
 
 
-export async function performHealthCheck({
+async function performSingleHealthCheckAttempt({
   url,
   timeout,
-  method = "GET",
-  expectedStatusCodes = [200],
-  maxRedirects = 3,
-}: HealthCheckOptions): Promise<HealthCheckResult> {
-
-  const startTime = Date.now();
-
+  method,
+  expectedStatusCodes,
+  maxRedirects,
+  startTime,
+}: {
+  url: string;
+  timeout: number;
+  method: HttpMethod;
+  expectedStatusCodes: number[];
+  maxRedirects: number;
+  startTime: number;
+}): Promise<HealthCheckResult> {
   try {
-
     let currentUrl = url;
     let redirectCount = 0;
 
-  
-
     while (true) {
-
-      
       const validation = await validateMonitorTarget(currentUrl);
 
-      if (!validation.valid ||!validation.resolvedIp ||!validation.family) {
+      if (!validation.valid || !validation.resolvedIp || !validation.family) {
         return {
           status: "failure",
           statusCode: null,
@@ -125,7 +131,6 @@ export async function performHealthCheck({
 
       const parsedUrl = new URL(currentUrl);
 
-    
       const remainingTime = timeout - (Date.now() - startTime);
       if (remainingTime <= 0) {
         return {
@@ -136,27 +141,23 @@ export async function performHealthCheck({
         };
       }
 
-    
       const response = await requestWithPinnedIp(
         parsedUrl,
         validation.resolvedIp,
         validation.family,
         method,
-        remainingTime
+        remainingTime,
       );
 
       const statusCode = response.statusCode;
-
-     
-
       const redirectCodes = [301, 302, 303, 307, 308];
-
       const isRedirect = redirectCodes.includes(statusCode);
 
-     
-      if (isRedirect &&response.locationHeader &&!expectedStatusCodes.includes(statusCode)) {
-
-        // Check redirect limit
+      if (
+        isRedirect &&
+        response.locationHeader &&
+        !expectedStatusCodes.includes(statusCode)
+      ) {
         if (redirectCount >= maxRedirects) {
           return {
             status: "failure",
@@ -166,19 +167,10 @@ export async function performHealthCheck({
           };
         }
 
-        // Generate new URL from Location header
-        currentUrl = new URL(
-          response.locationHeader,
-          parsedUrl
-        ).toString();
-
+        currentUrl = new URL(response.locationHeader, parsedUrl).toString();
         redirectCount++;
-
-       
         continue;
       }
-
-    
 
       const isSuccess = expectedStatusCodes.includes(statusCode);
 
@@ -191,10 +183,7 @@ export async function performHealthCheck({
           : `Unexpected HTTP status: ${statusCode}`,
       };
     }
-
   } catch (error) {
-
-
     let errorMessage = "Unknown health check error";
 
     if (error instanceof Error) {
@@ -211,4 +200,54 @@ export async function performHealthCheck({
       errorMessage,
     };
   }
+}
+
+export async function performHealthCheck({
+  url,
+  timeout,
+  method = "GET",
+  expectedStatusCodes = [200],
+  maxRedirects = 3,
+  retries = HEALTH_CHECK_NETWORK_RETRIES,
+  retryBackoffMs = HEALTH_CHECK_RETRY_BACKOFF_MS,
+}: HealthCheckOptions): Promise<HealthCheckResult> {
+  const startTime = Date.now();
+  const maxAttempts = 1 + Math.max(0, retries);
+
+  let lastResult = await performSingleHealthCheckAttempt({
+    url,
+    timeout,
+    method,
+    expectedStatusCodes,
+    maxRedirects,
+    startTime,
+  });
+
+  for (let attempt = 1; attempt < maxAttempts; attempt++) {
+    // Only retry transient network/DNS/timeout failures, never 4xx/5xx responses.
+    if (lastResult.status === "success" || lastResult.statusCode !== null) {
+      break;
+    }
+
+    const remainingBeforeWait = timeout - (Date.now() - startTime);
+    if (remainingBeforeWait < MIN_RETRY_TIMEOUT_MS) {
+      break;
+    }
+
+    const delayMs = Math.min(retryBackoffMs, remainingBeforeWait - MIN_RETRY_TIMEOUT_MS);
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+
+    lastResult = await performSingleHealthCheckAttempt({
+      url,
+      timeout,
+      method,
+      expectedStatusCodes,
+      maxRedirects,
+      startTime,
+    });
+  }
+
+  return lastResult;
 }

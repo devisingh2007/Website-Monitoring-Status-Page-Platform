@@ -11,18 +11,64 @@ export const metadata: Metadata = {
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorsList } from "@/lib/queries/monitors";
 
-async function MonitorsPageContent() {
-  const user = await requirePageUser("client");
-  const monitors = await getMonitorsList(user);
+type MonitorsSearchParams = Promise<{
+  page?: string | string[];
+  limit?: string | string[];
+  search?: string | string[];
+  status?: string | string[];
+  type?: string | string[];
+}>;
+
+function firstParam(value?: string | string[]): string | undefined {
+  return typeof value === "string"
+    ? value
+    : Array.isArray(value)
+      ? value[0]
+      : undefined;
+}
+
+async function MonitorsPageContent({
+  searchParams,
+}: {
+  searchParams: MonitorsSearchParams;
+}) {
+  const [user, resolvedSearchParams] = await Promise.all([
+    requirePageUser("client"),
+    searchParams,
+  ]);
+  const page = Number(firstParam(resolvedSearchParams.page) || 1);
+  const limit = Number(firstParam(resolvedSearchParams.limit) || 12);
+  const search = firstParam(resolvedSearchParams.search) || "";
+  const status = firstParam(resolvedSearchParams.status) || "all";
+  const type = firstParam(resolvedSearchParams.type) || "all";
+
+  const result = await getMonitorsList(user, {
+    page,
+    limit,
+    search,
+    status,
+    type,
+  });
 
   return (
     <ViewTransition>
-      <MonitorsListClient initialMonitors={monitors} hideHeader />
+      <MonitorsListClient
+        initialMonitors={result.data}
+        initialPagination={result.pagination}
+        initialSearch={search}
+        initialStatus={status}
+        initialType={type}
+        hideHeader
+      />
     </ViewTransition>
   );
 }
 
-export default function MonitorsPage() {
+export default function MonitorsPage({
+  searchParams,
+}: {
+  searchParams: MonitorsSearchParams;
+}) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -52,7 +98,7 @@ export default function MonitorsPage() {
           </div>
         }
       >
-        <MonitorsPageContent />
+        <MonitorsPageContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

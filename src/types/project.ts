@@ -9,9 +9,19 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface ProjectsPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
 export interface ProjectsApiResponse {
   success: boolean;
   count: number;
+  pagination?: ProjectsPagination;
   data: Project[];
 }
 

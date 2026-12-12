@@ -62,34 +62,117 @@ function serializeProject(project: {
   };
 }
 
+export const DEFAULT_PROJECTS_LIMIT = 12;
+export const MAX_PROJECTS_LIMIT = 100;
+
+export interface ProjectsListPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface PaginatedProjectsResult {
+  data: SerializedProject[];
+  pagination: ProjectsListPagination;
+}
+
+export interface ProjectsListOptions {
+  page?: number;
+  limit?: number;
+  search?: string | null;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizePaginationParams(options?: ProjectsListOptions) {
+  const parsedPage = Number(options?.page);
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+
+  const parsedLimit = Number(options?.limit);
+  const limit =
+    Number.isFinite(parsedLimit) && parsedLimit >= 1
+      ? Math.min(Math.floor(parsedLimit), MAX_PROJECTS_LIMIT)
+      : DEFAULT_PROJECTS_LIMIT;
+
+  const search = options?.search?.trim() ? options.search.trim().slice(0, 100) : "";
+
+  return { page, limit, search };
+}
+
 async function getCachedProjectsList(
   userId: string,
   role: UserRole,
-): Promise<SerializedProject[]> {
+  page: number,
+  limit: number,
+  search: string,
+): Promise<PaginatedProjectsResult> {
   "use cache";
   cacheLife("workspaceData");
-  cacheTag(CACHE_TAGS.projects, userProjectsTag(userId));
+  cacheTag(
+    CACHE_TAGS.projects,
+    userProjectsTag(userId),
+    `${userProjectsTag(userId)}:p${page}:l${limit}`,
+  );
 
   await connectDB();
 
+  const conditions: Record<string, unknown>[] = [];
+  if (role !== "admin") {
+    conditions.push({ userId: new mongoose.Types.ObjectId(userId) });
+  }
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    conditions.push({
+      $or: [{ name: regex }, { slug: regex }, { description: regex }],
+    });
+  }
+
   const scopeFilter =
-    role === "admin" ? {} : { userId: new mongoose.Types.ObjectId(userId) };
+    conditions.length === 0
+      ? {}
+      : conditions.length === 1
+        ? conditions[0]
+        : { $and: conditions };
+
+  const total = await Project.countDocuments(scopeFilter);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const skip = (safePage - 1) * limit;
 
   const projects = await Project.find(scopeFilter)
     .select("userId name description slug isActive createdAt updatedAt")
     .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
     .lean();
 
-  return projects.map((project) => serializeProject(project));
+  return {
+    data: projects.map((project) => serializeProject(project)),
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: safePage < totalPages,
+      hasPrevPage: safePage > 1,
+    },
+  };
 }
 
 /**
- * Loads projects scoped to the authenticated user.
+ * Loads paginated projects scoped to the authenticated user.
  */
 export async function getProjectsList(
   user: AuthenticatedUser,
-): Promise<SerializedProject[]> {
-  return getCachedProjectsList(user.id, user.role);
+  options?: ProjectsListOptions,
+): Promise<PaginatedProjectsResult> {
+  const { page, limit, search } = normalizePaginationParams(options);
+  return getCachedProjectsList(user.id, user.role, page, limit, search);
 }
 
 /**

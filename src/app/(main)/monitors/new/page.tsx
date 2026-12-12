@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Add a new website or API endpoint monitor.",
 };
 import { requirePageUser } from "@/lib/auth/guards";
-import { getProjectsList } from "@/lib/queries/projects";
+import { getProjectsList, MAX_PROJECTS_LIMIT } from "@/lib/queries/projects";
 
 type NewMonitorSearchParams = Promise<{ projectId?: string | string[] }>;
 
@@ -21,7 +21,9 @@ async function NewMonitorContent({
     requirePageUser("client"),
     searchParams,
   ]);
-  const projects = await getProjectsList(user);
+  const { data: projects } = await getProjectsList(user, {
+    limit: MAX_PROJECTS_LIMIT,
+  });
   const activeProjects = projects
     .filter((project) => project.isActive)
     .map((project) => ({

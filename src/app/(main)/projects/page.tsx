@@ -11,18 +11,52 @@ import ProjectsListClient from "@/components/projects/ProjectsListClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getProjectsList } from "@/lib/queries/projects";
 
-async function ProjectsPageContent() {
-  const user = await requirePageUser("client");
-  const projects = await getProjectsList(user);
+type ProjectsSearchParams = Promise<{
+  page?: string | string[];
+  limit?: string | string[];
+  search?: string | string[];
+}>;
+
+function firstParam(value?: string | string[]): string | undefined {
+  return typeof value === "string"
+    ? value
+    : Array.isArray(value)
+      ? value[0]
+      : undefined;
+}
+
+async function ProjectsPageContent({
+  searchParams,
+}: {
+  searchParams: ProjectsSearchParams;
+}) {
+  const [user, resolvedSearchParams] = await Promise.all([
+    requirePageUser("client"),
+    searchParams,
+  ]);
+  const page = Number(firstParam(resolvedSearchParams.page) || 1);
+  const limit = Number(firstParam(resolvedSearchParams.limit) || 12);
+  const search = firstParam(resolvedSearchParams.search) || "";
+
+  const result = await getProjectsList(user, { page, limit, search });
 
   return (
     <ViewTransition>
-      <ProjectsListClient initialProjects={projects} hideHeader />
+      <ProjectsListClient
+        initialProjects={result.data}
+        initialPagination={result.pagination}
+        initialSearch={search}
+        hideHeader
+      />
     </ViewTransition>
   );
 }
 
-export default function ProjectsPage() {
+export default function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: ProjectsSearchParams;
+}) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -55,7 +89,7 @@ export default function ProjectsPage() {
           </div>
         }
       >
-        <ProjectsPageContent />
+        <ProjectsPageContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

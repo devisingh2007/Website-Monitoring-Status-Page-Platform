@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Report a new incident and attach timeline tracking.",
 };
 import { requirePageUser } from "@/lib/auth/guards";
-import { getMonitorsList } from "@/lib/queries/monitors";
+import { getMonitorsList, MAX_MONITORS_LIMIT } from "@/lib/queries/monitors";
 
 type NewIncidentSearchParams = Promise<{ monitorId?: string | string[] }>;
 
@@ -21,7 +21,9 @@ async function NewIncidentContent({
     requirePageUser("client"),
     searchParams,
   ]);
-  const monitors = await getMonitorsList(user);
+  const { data: monitors } = await getMonitorsList(user, {
+    limit: MAX_MONITORS_LIMIT,
+  });
 
   const monitorOptions = monitors.map((m) => ({
     _id: m._id,

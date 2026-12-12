@@ -17,20 +17,26 @@ import { getProjectsList } from "@/lib/queries/projects";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Project from "@/models/Project";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
     }
 
-    const projects = await getProjectsList(auth.user);
+    const { searchParams } = new URL(request.url);
+    const result = await getProjectsList(auth.user, {
+      page: Number(searchParams.get("page") || 1),
+      limit: Number(searchParams.get("limit") || 12),
+      search: searchParams.get("search"),
+    });
 
     return NextResponse.json(
       {
         success: true,
-        count: projects.length,
-        data: projects,
+        count: result.data.length,
+        pagination: result.pagination,
+        data: result.data,
       },
       { status: 200 },
     );

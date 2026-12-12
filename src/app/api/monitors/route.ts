@@ -18,20 +18,28 @@ import { enforceSameOrigin } from "@/lib/security/same-origin";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const auth = await requireAuth();
     if (!auth.ok) {
       return auth.response;
     }
 
-    const monitors = await getMonitorsList(auth.user);
+    const { searchParams } = request.nextUrl;
+    const result = await getMonitorsList(auth.user, {
+      page: Number(searchParams.get("page") || 1),
+      limit: Number(searchParams.get("limit") || 12),
+      search: searchParams.get("search"),
+      status: searchParams.get("status"),
+      type: searchParams.get("type"),
+    });
 
     return NextResponse.json(
       {
         success: true,
-        count: monitors.length,
-        data: monitors,
+        count: result.data.length,
+        pagination: result.pagination,
+        data: result.data,
       },
       { status: 200 },
     );

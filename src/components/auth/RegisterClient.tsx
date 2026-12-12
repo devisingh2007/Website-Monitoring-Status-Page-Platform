@@ -16,10 +16,18 @@ interface RegisterResponse {
   message?: string;
 }
 
+interface RegisterClientProps {
+  hideHeader?: boolean;
+  hideFooter?: boolean;
+}
+
 /**
  * Interactive client form for registering a new client account.
  */
-export default function RegisterClient() {
+export default function RegisterClient({
+  hideHeader = false,
+  hideFooter = false,
+}: RegisterClientProps = {}) {
   const router = useRouter();
 
   const [name, setName] = useState("");
@@ -91,14 +99,16 @@ export default function RegisterClient() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">
-          Create Client Account
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Start monitoring your websites, APIs, and incidents.
-        </p>
-      </div>
+      {!hideHeader && (
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            Create Client Account
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Start monitoring your websites, APIs, and incidents.
+          </p>
+        </div>
+      )}
 
       {error && (
         <div
@@ -222,15 +232,17 @@ export default function RegisterClient() {
         </button>
       </form>
 
-      <div className="border-t border-slate-100 pt-4 text-center text-sm text-slate-500">
-        Already have an account?{" "}
-        <Link
-          href="/login"
-          className="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
-        >
-          Sign In
-        </Link>
-      </div>
+      {!hideFooter && (
+        <div className="border-t border-slate-100 pt-4 text-center text-sm text-slate-500">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Sign In
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -52,11 +52,15 @@ function getSafeRedirectPath(
 interface LoginClientProps {
   initialNeedsAdminSetup: boolean;
   nextParam: string | null;
+  hideHeader?: boolean;
+  hideFooter?: boolean;
 }
 
 export default function LoginClient({
   initialNeedsAdminSetup,
   nextParam,
+  hideHeader = false,
+  hideFooter = false,
 }: LoginClientProps) {
   const router = useRouter();
 
@@ -105,14 +109,16 @@ export default function LoginClient({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">
-          Sign in to your account
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Enter your credentials to access your monitoring panel.
-        </p>
-      </div>
+      {!hideHeader && (
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            Sign in to your account
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Enter your credentials to access your monitoring panel.
+          </p>
+        </div>
+      )}
 
       {initialNeedsAdminSetup && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
@@ -213,15 +219,17 @@ export default function LoginClient({
         </button>
       </form>
 
-      <div className="border-t border-slate-100 pt-4 text-center text-sm text-slate-500">
-        New client?{" "}
-        <Link
-          href="/register"
-          className="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
-        >
-          Create Client Account
-        </Link>
-      </div>
+      {!hideFooter && (
+        <div className="border-t border-slate-100 pt-4 text-center text-sm text-slate-500">
+          New client?{" "}
+          <Link
+            href="/register"
+            className="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Create Client Account
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

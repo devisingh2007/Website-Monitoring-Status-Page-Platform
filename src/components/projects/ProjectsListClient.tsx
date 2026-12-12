@@ -9,7 +9,11 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import type { Project, ProjectsApiResponse } from "@/types/project";
+import type {
+  Project,
+  ProjectsApiResponse,
+  ProjectsPagination,
+} from "@/types/project";
 
 const PROJECT_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit",
@@ -19,24 +23,45 @@ const PROJECT_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
 
 interface ProjectsListClientProps {
   initialProjects: Project[];
+  initialPagination?: ProjectsPagination;
+  initialSearch?: string;
   hideHeader?: boolean;
 }
 
 export default function ProjectsListClient({
   initialProjects,
+  initialPagination,
+  initialSearch = "",
   hideHeader = false,
 }: ProjectsListClientProps) {
   const [projects, setProjects] = useState<Project[]>(initialProjects);
-  const [search, setSearch] = useState("");
+  const [pagination, setPagination] = useState<ProjectsPagination>(
+    initialPagination ?? {
+      page: 1,
+      limit: 12,
+      total: initialProjects.length,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+  );
+  const [search, setSearch] = useState(initialSearch);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleRefresh() {
+  async function fetchProjectsPage(targetPage = pagination.page, searchTerm = search) {
     try {
       setRefreshing(true);
       setError("");
 
-      const response = await fetch("/api/projects", {
+      const params = new URLSearchParams();
+      params.set("page", String(targetPage));
+      params.set("limit", String(pagination.limit));
+      if (searchTerm.trim()) {
+        params.set("search", searchTerm.trim());
+      }
+
+      const response = await fetch(`/api/projects?${params.toString()}`, {
         cache: "no-store",
       });
 
@@ -47,11 +72,18 @@ export default function ProjectsListClient({
       }
 
       setProjects(result.data);
+      if (result.pagination) {
+        setPagination(result.pagination);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setRefreshing(false);
     }
+  }
+
+  async function handleRefresh() {
+    await fetchProjectsPage(pagination.page, search);
   }
 
   const filteredProjects = useMemo(() => {
@@ -257,6 +289,32 @@ export default function ProjectsListClient({
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600 shadow-sm">
+          <span>
+            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void fetchProjectsPage(pagination.page - 1)}
+              disabled={refreshing || !pagination.hasPrevPage}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchProjectsPage(pagination.page + 1)}
+              disabled={refreshing || !pagination.hasNextPage}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
         </div>
       )}
     </div>

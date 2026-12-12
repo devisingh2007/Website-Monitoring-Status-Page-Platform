@@ -108,17 +108,80 @@ function serializeMonitor(
   };
 }
 
+export const DEFAULT_MONITORS_LIMIT = 12;
+export const MAX_MONITORS_LIMIT = 100;
+
+export interface MonitorsListPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface PaginatedMonitorsResult {
+  data: SerializedMonitorItem[];
+  pagination: MonitorsListPagination;
+}
+
+export interface MonitorsListOptions {
+  page?: number;
+  limit?: number;
+  search?: string | null;
+  status?: "all" | "operational" | "down" | "paused" | string | null;
+  type?: "all" | "website" | "api" | string | null;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeMonitorListParams(options?: MonitorsListOptions) {
+  const parsedPage = Number(options?.page);
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+
+  const parsedLimit = Number(options?.limit);
+  const limit =
+    Number.isFinite(parsedLimit) && parsedLimit >= 1
+      ? Math.min(Math.floor(parsedLimit), MAX_MONITORS_LIMIT)
+      : DEFAULT_MONITORS_LIMIT;
+
+  const search = options?.search?.trim() ? options.search.trim().slice(0, 100) : "";
+  const status =
+    options?.status === "operational" ||
+    options?.status === "down" ||
+    options?.status === "paused"
+      ? options.status
+      : "all";
+  const type =
+    options?.type === "website" || options?.type === "api"
+      ? options.type
+      : "all";
+
+  return { page, limit, search, status, type };
+}
+
 async function getCachedMonitorsList(
   userId: string,
   role: UserRole,
-): Promise<SerializedMonitorItem[]> {
+  page: number,
+  limit: number,
+  search: string,
+  status: string,
+  type: string,
+): Promise<PaginatedMonitorsResult> {
   "use cache";
   cacheLife("workspaceData");
-  cacheTag(CACHE_TAGS.monitors, userMonitorsTag(userId));
+  cacheTag(
+    CACHE_TAGS.monitors,
+    userMonitorsTag(userId),
+    `${userMonitorsTag(userId)}:p${page}:l${limit}`,
+  );
 
   await connectDB();
 
-  let filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = {};
   if (role !== "admin") {
     const projects = await Project.find({
       userId: new mongoose.Types.ObjectId(userId),
@@ -127,11 +190,37 @@ async function getCachedMonitorsList(
       .lean();
 
     if (projects.length === 0) {
-      return [];
+      return {
+        data: [],
+        pagination: {
+          page: 1,
+          limit,
+          total: 0,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+      };
     }
 
-    filter = { projectId: { $in: projects.map((project) => project._id) } };
+    filter.projectId = { $in: projects.map((project) => project._id) };
   }
+
+  if (status !== "all") {
+    filter.status = status;
+  }
+  if (type !== "all") {
+    filter.type = type;
+  }
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [{ name: regex }, { url: regex }];
+  }
+
+  const total = await Monitor.countDocuments(filter);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const skip = (safePage - 1) * limit;
 
   const monitors = await Monitor.find(filter)
     .select(
@@ -139,18 +228,41 @@ async function getCachedMonitorsList(
     )
     .populate("projectId", "name slug")
     .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
     .lean<RawMonitorDoc[]>();
 
-  return monitors.map((monitor) => serializeMonitor(monitor, false));
+  return {
+    data: monitors.map((monitor) => serializeMonitor(monitor, false)),
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: safePage < totalPages,
+      hasPrevPage: safePage > 1,
+    },
+  };
 }
 
 /**
- * Loads all monitors accessible to the authenticated user with project metadata.
+ * Loads paginated monitors accessible to the authenticated user with project metadata.
  */
 export async function getMonitorsList(
   user: AuthenticatedUser,
-): Promise<SerializedMonitorItem[]> {
-  return getCachedMonitorsList(user.id, user.role);
+  options?: MonitorsListOptions,
+): Promise<PaginatedMonitorsResult> {
+  const { page, limit, search, status, type } =
+    normalizeMonitorListParams(options);
+  return getCachedMonitorsList(
+    user.id,
+    user.role,
+    page,
+    limit,
+    search,
+    status,
+    type,
+  );
 }
 
 /**
