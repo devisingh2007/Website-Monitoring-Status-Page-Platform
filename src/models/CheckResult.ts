@@ -47,7 +47,7 @@ const CheckResultSchema = new Schema<CheckResultLook>(
     },
   },
   {
-    timestamps: true,
+    timestamps: false,
     versionKey: false,
   },
 );

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/guards";
 
+export const ensureStatic = "shell";
+
 export const metadata: Metadata = {
   title: "Account Access",
 };
@@ -41,7 +43,7 @@ export default function AuthLayout({
                 src="/ArgusSiteSentinel-logo.png"
                 alt="ArgusSiteSentinel logo"
                 fill
-                loading="eager"
+                preload={true}
                 sizes="44px"
                 className="object-contain"
               />
