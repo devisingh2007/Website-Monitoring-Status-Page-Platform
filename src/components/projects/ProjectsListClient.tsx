@@ -126,7 +126,10 @@ export default function ProjectsListClient({
             >
               <RefreshCw
                 size={16}
-                className={refreshing ? "animate-spin" : ""}
+                aria-hidden="true"
+                className={
+                  refreshing ? "animate-spin motion-reduce:animate-none" : ""
+                }
               />
               Refresh
             </button>
@@ -135,7 +138,7 @@ export default function ProjectsListClient({
               href="/projects/new"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
             >
-              <Plus size={18} />
+              <Plus size={18} aria-hidden="true" />
               Create Project
             </Link>
           </div>
@@ -150,7 +153,10 @@ export default function ProjectsListClient({
           >
             <RefreshCw
               size={16}
-              className={refreshing ? "animate-spin" : ""}
+              aria-hidden="true"
+              className={
+                refreshing ? "animate-spin motion-reduce:animate-none" : ""
+              }
             />
             Refresh
           </button>
@@ -162,11 +168,13 @@ export default function ProjectsListClient({
         <div className="relative w-full sm:max-w-md">
           <Search
             size={18}
+            aria-hidden="true"
             className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
           />
 
           <input
             type="search"
+            aria-label="Search projects"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects..."

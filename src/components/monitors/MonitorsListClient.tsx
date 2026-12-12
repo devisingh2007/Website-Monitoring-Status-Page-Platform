@@ -311,10 +311,13 @@ export default function MonitorsListClient({
           <div className="relative flex-1">
             <Search
               size={18}
+              aria-hidden="true"
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
 
             <input
+              type="search"
+              aria-label="Search monitors"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search monitor, URL or project..."
@@ -323,6 +326,7 @@ export default function MonitorsListClient({
           </div>
 
           <select
+            aria-label="Filter monitors by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
             className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-500"
@@ -334,6 +338,7 @@ export default function MonitorsListClient({
           </select>
 
           <select
+            aria-label="Filter monitors by type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
             className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-500"

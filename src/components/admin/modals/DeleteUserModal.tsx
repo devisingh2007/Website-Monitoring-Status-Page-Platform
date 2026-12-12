@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import type { AdminUserRow } from "@/lib/queries/admin";
 
 interface DeleteUserModalProps {
@@ -49,45 +50,60 @@ export default function DeleteUserModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h3 className="text-base font-bold text-slate-900">
-          Delete User Account
-        </h3>
-        <p className="mt-2 text-sm text-slate-600">
-          Are you sure you want to delete{" "}
-          <span className="font-semibold text-slate-900">
-            {targetUser.email}
-          </span>
-          ? Users who still own projects must have their projects reassigned
-          first.
-        </p>
+    <Modal
+      onClose={onClose}
+      titleId="delete-user-modal-title"
+      closeDisabled={deleting}
+    >
+      <h3
+        id="delete-user-modal-title"
+        className="text-base font-bold text-slate-900"
+      >
+        Delete User Account
+      </h3>
+      <p className="mt-2 text-sm text-slate-600">
+        Are you sure you want to delete{" "}
+        <span className="font-semibold text-slate-900">
+          {targetUser.email}
+        </span>
+        ? Users who still own projects must have their projects reassigned
+        first.
+      </p>
 
-        {deleteError && (
-          <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {deleteError}
-          </div>
-        )}
-
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={() => void handleDelete()}
-            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-          >
-            {deleting && <Loader2 size={15} className="animate-spin" />}
-            Delete User
-          </button>
+      {deleteError && (
+        <div
+          role="alert"
+          className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+        >
+          {deleteError}
         </div>
+      )}
+
+      <div className="mt-5 flex justify-end gap-2">
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={onClose}
+          className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={() => void handleDelete()}
+          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+        >
+          {deleting && (
+            <Loader2
+              size={15}
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          )}
+          Delete User
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

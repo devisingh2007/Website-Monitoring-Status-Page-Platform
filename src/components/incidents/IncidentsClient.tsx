@@ -288,6 +288,7 @@ export default function IncidentsClient({
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <select
+            aria-label="Filter incidents by status"
             value={statusFilter}
             onChange={(e) => handleStatusChange(e.target.value)}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
@@ -300,6 +301,7 @@ export default function IncidentsClient({
           </select>
 
           <select
+            aria-label="Filter incidents by severity"
             value={severityFilter}
             onChange={(e) => handleSeverityChange(e.target.value)}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"

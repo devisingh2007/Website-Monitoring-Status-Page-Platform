@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ExternalLink, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import type { HistoryCheckEntry } from "@/lib/queries/history";
 
 const MODAL_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
@@ -33,31 +34,22 @@ export default function CheckDetailsModal({
   onClose,
 }: CheckDetailsModalProps) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+    <Modal
+      onClose={onClose}
+      titleId="check-detail-title"
+      maxWidthClassName="max-w-lg"
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="check-detail-title"
-        className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <h2
-              id="check-detail-title"
-              className="text-lg font-bold text-slate-900"
-            >
-              Check Execution Details
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              ID: {selectedCheck._id}
-            </p>
+      <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+          <h2
+            id="check-detail-title"
+            className="text-lg font-bold text-slate-900"
+          >
+            Check Execution Details
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            ID: {selectedCheck._id}
+          </p>
           </div>
           <button
             type="button"
@@ -160,7 +152,6 @@ export default function CheckDetailsModal({
             Close
           </button>
         </div>
-      </section>
-    </div>
+    </Modal>
   );
 }

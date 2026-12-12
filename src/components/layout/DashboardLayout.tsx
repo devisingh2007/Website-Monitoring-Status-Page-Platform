@@ -33,6 +33,13 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-dvh bg-slate-50">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-xl focus:bg-blue-600 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         {renderSidebar({
@@ -59,7 +66,7 @@ export default function DashboardLayout({
               onClick={() => setMobileSidebarOpen(false)}
               className="absolute right-3 top-4 z-50 rounded-lg bg-white p-2 text-slate-500"
             >
-              <X size={19} />
+              <X size={19} aria-hidden="true" />
             </button>
 
             {renderSidebar({})}
@@ -80,7 +87,13 @@ export default function DashboardLayout({
           onMenuClick={() => setMobileSidebarOpen(true)}
         />
 
-        <main className="min-w-0 p-5 sm:p-6 lg:p-8">{children}</main>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 p-5 outline-none sm:p-6 lg:p-8"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

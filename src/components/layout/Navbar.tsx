@@ -78,7 +78,7 @@ export default function Navbar({
           onClick={onMenuClick}
           className="shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 lg:hidden"
         >
-          <Menu size={21} />
+          <Menu size={21} aria-hidden="true" />
         </button>
 
         <div className="min-w-0">
@@ -105,7 +105,7 @@ export default function Navbar({
           }
           className="relative shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
         >
-          <Bell size={20} />
+          <Bell size={20} aria-hidden="true" />
         </Link>
 
         <div className="hidden h-8 w-px bg-slate-200 sm:block" />

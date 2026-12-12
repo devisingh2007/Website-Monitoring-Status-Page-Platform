@@ -36,10 +36,12 @@ export default function AdminSearchBar({
       <div className="relative flex-1">
         <Search
           size={16}
+          aria-hidden="true"
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
         />
         <input
           type="text"
+          aria-label={placeholder}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder={placeholder}

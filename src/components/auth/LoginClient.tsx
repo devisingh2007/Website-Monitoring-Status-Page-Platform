@@ -195,7 +195,11 @@ export default function LoginClient({
               aria-label={showPassword ? "Hide password" : "Show password"}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
             >
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              {showPassword ? (
+                <EyeOff size={16} aria-hidden="true" />
+              ) : (
+                <Eye size={16} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
@@ -207,12 +211,16 @@ export default function LoginClient({
         >
           {submitting ? (
             <>
-              <Loader2 size={17} className="animate-spin" />
+              <Loader2
+                size={17}
+                className="animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
               Signing in...
             </>
           ) : (
             <>
-              <LogIn size={17} />
+              <LogIn size={17} aria-hidden="true" />
               Sign In
             </>
           )}

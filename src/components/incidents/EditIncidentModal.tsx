@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw, Save, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import type { IncidentSeverity } from "@/types/incident";
 
 interface EditIncidentModalProps {
@@ -32,32 +33,24 @@ export default function EditIncidentModal({
   onSubmit,
 }: EditIncidentModalProps) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !editLoading) {
-          onClose();
-        }
-      }}
+    <Modal
+      onClose={onClose}
+      titleId="edit-incident-title"
+      maxWidthClassName="max-w-xl"
+      closeDisabled={editLoading}
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-incident-title"
-        className="w-full max-w-xl rounded-lg bg-white p-5 shadow-xl sm:p-6"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="edit-incident-title"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Edit incident
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Update the incident details.
-            </p>
-          </div>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2
+            id="edit-incident-title"
+            className="text-lg font-semibold text-slate-900"
+          >
+            Edit incident
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Update the incident details.
+          </p>
+        </div>
           <button
             type="button"
             onClick={onClose}
@@ -154,15 +147,17 @@ export default function EditIncidentModal({
               className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {editLoading ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
+                <RefreshCw
+                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
               ) : (
-                <Save className="h-4 w-4" />
+                <Save className="h-4 w-4" aria-hidden="true" />
               )}
               {editLoading ? "Saving..." : "Save changes"}
             </button>
           </div>
         </form>
-      </section>
-    </div>
+    </Modal>
   );
 }

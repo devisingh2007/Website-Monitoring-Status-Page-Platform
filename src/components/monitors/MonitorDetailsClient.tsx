@@ -29,6 +29,7 @@ import CheckHistory, {
 } from "@/components/monitors/CheckHistory";
 import ResponseTimeChart from "@/components/monitors/ResponseTimeChart";
 import UptimeAnalytics from "@/components/monitors/UptimeAnalytics";
+import Modal from "@/components/ui/Modal";
 import type { MonitorAnalyticsPayload } from "@/lib/monitor-analytics-types";
 import type {
   SerializedMonitorItem,
@@ -398,9 +399,13 @@ export default function MonitorDetailsClient({
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {checking ? (
-                <Loader2 size={16} className="animate-spin" />
+                <Loader2
+                  size={16}
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
               ) : (
-                <Play size={16} />
+                <Play size={16} aria-hidden="true" />
               )}
               {checking ? "Checking..." : "Check Now"}
             </button>
@@ -412,11 +417,15 @@ export default function MonitorDetailsClient({
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {togglingStatus ? (
-                <Loader2 size={16} className="animate-spin" />
+                <Loader2
+                  size={16}
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
               ) : activeMonitor.enabled ? (
-                <PauseCircle size={16} className="text-amber-600" />
+                <PauseCircle size={16} className="text-amber-600" aria-hidden="true" />
               ) : (
-                <PlayCircle size={16} className="text-emerald-600" />
+                <PlayCircle size={16} className="text-emerald-600" aria-hidden="true" />
               )}
               {activeMonitor.enabled ? "Pause" : "Resume"}
             </button>
@@ -429,7 +438,10 @@ export default function MonitorDetailsClient({
             >
               <RefreshCw
                 size={16}
-                className={refreshing ? "animate-spin" : ""}
+                aria-hidden="true"
+                className={
+                  refreshing ? "animate-spin motion-reduce:animate-none" : ""
+                }
               />
               Refresh
             </button>
@@ -438,7 +450,7 @@ export default function MonitorDetailsClient({
               href={`/monitors/${activeMonitor._id}/edit`}
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
             >
-              <Pencil size={16} />
+              <Pencil size={16} aria-hidden="true" />
               Edit Monitor
             </Link>
 
@@ -450,7 +462,7 @@ export default function MonitorDetailsClient({
               }}
               className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
             >
-              <Trash2 size={16} />
+              <Trash2 size={16} aria-hidden="true" />
               Delete Monitor
             </button>
           </div>
@@ -697,86 +709,99 @@ export default function MonitorDetailsClient({
       </section>
 
       {deleteDialogOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-red-50 p-3 text-red-600">
-                  <Trash2 size={22} />
-                </div>
-
-                <h2 className="text-lg font-bold text-slate-900">
-                  Delete Monitor?
-                </h2>
+        <Modal
+          onClose={() => setDeleteDialogOpen(false)}
+          titleId="delete-monitor-dialog-title"
+          zIndexClassName="z-[100]"
+          closeDisabled={deleting}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="rounded-xl bg-red-50 p-3 text-red-600">
+                <Trash2 size={22} aria-hidden="true" />
               </div>
 
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setDeleteDialogOpen(false)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
-                aria-label="Close dialog"
+              <h2
+                id="delete-monitor-dialog-title"
+                className="text-lg font-bold text-slate-900"
               >
-                <X size={19} />
-              </button>
+                Delete Monitor?
+              </h2>
             </div>
 
-            <div className="mt-5 rounded-lg border border-red-100 bg-red-50 p-4">
-              <p className="text-sm text-red-800">
-                You are about to permanently delete:
-              </p>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setDeleteDialogOpen(false)}
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
+              aria-label="Close dialog"
+            >
+              <X size={19} aria-hidden="true" />
+            </button>
+          </div>
 
-              <p className="mt-2 font-semibold text-red-900">
-                {activeMonitor.name}
-              </p>
-
-              <p className="mt-1 break-all text-xs text-red-700">
-                {activeMonitor.url}
-              </p>
-            </div>
-
-            <p className="mt-4 text-sm leading-6 text-slate-600">
-              All associated check results, incidents and incident histories
-              will also be permanently deleted.
+          <div className="mt-5 rounded-lg border border-red-100 bg-red-50 p-4">
+            <p className="text-sm text-red-800">
+              You are about to permanently delete:
             </p>
 
-            {deleteError && (
-              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                {deleteError}
-              </div>
-            )}
+            <p className="mt-2 font-semibold text-red-900">
+              {activeMonitor.name}
+            </p>
 
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setDeleteDialogOpen(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleDeleteMonitor()}
-                disabled={deleting}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {deleting ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    Deleting...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    Delete Permanently
-                  </>
-                )}
-              </button>
-            </div>
+            <p className="mt-1 break-all text-xs text-red-700">
+              {activeMonitor.url}
+            </p>
           </div>
-        </div>
+
+          <p className="mt-4 text-sm leading-6 text-slate-600">
+            All associated check results, incidents and incident histories
+            will also be permanently deleted.
+          </p>
+
+          {deleteError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            >
+              {deleteError}
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setDeleteDialogOpen(false)}
+              className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleDeleteMonitor()}
+              disabled={deleting}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {deleting ? (
+                <>
+                  <Loader2
+                    size={16}
+                    className="animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 size={16} aria-hidden="true" />
+                  Delete Permanently
+                </>
+              )}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );
