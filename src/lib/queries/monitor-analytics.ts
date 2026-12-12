@@ -1,10 +1,11 @@
+import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import type {
   MonitorAnalyticsPayload,
   MonitorAnalyticsRange,
 } from "@/lib/monitor-analytics-types";
-import { CheckResult } from "@/models";
+import CheckResult from "@/models/CheckResult";
 
 export const MONITOR_ANALYTICS_RANGE_HOURS: Record<
   MonitorAnalyticsRange,
@@ -52,6 +53,10 @@ export async function getMonitorAnalytics(
   monitorId: string,
   range: MonitorAnalyticsRange = "24h",
 ): Promise<MonitorAnalyticsPayload> {
+  "use cache";
+  cacheLife("monitorAnalytics");
+  cacheTag("monitor-analytics", `monitor-${monitorId}`);
+
   await connectDB();
 
   const hours = MONITOR_ANALYTICS_RANGE_HOURS[range];

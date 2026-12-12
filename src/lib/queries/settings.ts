@@ -1,11 +1,11 @@
+import { cacheLife, cacheTag } from "next/cache";
 import connectDB from "@/lib/db";
 import type {
   SettingsSystemInfo,
   SupportedTimezone,
   WorkspaceSettings,
 } from "@/lib/settings-types";
-import { Settings } from "@/models";
-import { SETTINGS_ID } from "@/models/Settings";
+import Settings, { SETTINGS_ID } from "@/models/Settings";
 
 /**
  * Loads the singleton workspace settings document, creating it on first run.
@@ -34,6 +34,10 @@ export async function getWorkspaceSettingsPayload(): Promise<{
   data: WorkspaceSettings;
   system: SettingsSystemInfo;
 }> {
+  "use cache";
+  cacheLife("workspaceSettings");
+  cacheTag("workspace-settings");
+
   await connectDB();
   const settings = await getOrCreateSettings();
 

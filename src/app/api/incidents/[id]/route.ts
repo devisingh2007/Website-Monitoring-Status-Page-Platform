@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -6,7 +7,8 @@ import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { getIncidentDetails } from "@/lib/queries/incidents";
-import { Incident, IncidentHistory } from "@/models";
+import Incident from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
@@ -272,6 +274,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return incident;
     });
 
+    revalidateTag("incidents", { expire: 0 });
+
     return NextResponse.json(
       {
         success: true,
@@ -355,6 +359,8 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       );
       await Incident.findByIdAndDelete(id, sessionOption);
     });
+
+    revalidateTag("incidents", { expire: 0 });
 
     return NextResponse.json(
       {

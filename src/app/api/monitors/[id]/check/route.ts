@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
@@ -7,7 +8,7 @@ import {
   MonitorCheckError,
   runMonitorCheck,
 } from "@/lib/monitoring/run-monitor-check";
-import { Monitor } from "@/models";
+import Monitor from "@/models/Monitor";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -49,6 +50,13 @@ export async function POST(_request: Request, { params }: RouteContext) {
     }
 
     const result = await runMonitorCheck(id);
+    revalidateTag(`monitor-${id}`, { expire: 0 });
+    if (
+      result.incidentResult?.action === "incident_created" ||
+      result.incidentResult?.action === "incident_resolved"
+    ) {
+      revalidateTag("incidents", { expire: 0 });
+    }
     return NextResponse.json({
       success: true,
       message: "Monitor check complete",

@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -5,7 +6,8 @@ import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { getIncidentsList } from "@/lib/queries/incidents";
-import { Incident, IncidentHistory } from "@/models";
+import Incident from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 export async function GET(request: Request) {
@@ -198,6 +200,8 @@ export async function POST(request: Request) {
 
       return incident;
     });
+
+    revalidateTag("incidents", { expire: 0 });
 
     return NextResponse.json(
       {

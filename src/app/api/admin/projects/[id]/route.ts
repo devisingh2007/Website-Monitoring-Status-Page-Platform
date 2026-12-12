@@ -1,10 +1,12 @@
+import { revalidateTag } from "next/cache";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
-import { Project, User } from "@/models";
+import Project from "@/models/Project";
+import User from "@/models/User";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
 
@@ -126,6 +128,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         { success: false, message: "Project not found" },
         { status: 404, headers: NO_STORE_HEADERS },
       );
+    }
+
+    if (userId !== undefined) {
+      revalidateTag("incidents", { expire: 0 });
     }
 
     const populatedOwner =

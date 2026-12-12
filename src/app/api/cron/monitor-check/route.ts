@@ -1,6 +1,7 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { Monitor } from "@/models";
+import Monitor from "@/models/Monitor";
 import {
   MonitorCheckError,
   runMonitorCheck,
@@ -165,6 +166,23 @@ async function handleCronMonitorCheck(request: Request) {
       if (failedUpdates.length > 0) {
         await Monitor.bulkWrite(failedUpdates, { ordered: false });
       }
+    }
+
+    let incidentsChanged = false;
+    for (const item of results) {
+      if (item.success) {
+        revalidateTag(`monitor-${item.monitorId}`, "max");
+        if (
+          item.incidentAction === "incident_created" ||
+          item.incidentAction === "incident_resolved"
+        ) {
+          incidentsChanged = true;
+        }
+      }
+    }
+
+    if (incidentsChanged) {
+      revalidateTag("incidents", "max");
     }
 
     return jsonNoStore({

@@ -1,10 +1,12 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
-import { Incident, IncidentHistory } from "@/models";
+import Incident from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
@@ -188,6 +190,10 @@ export async function POST(request: Request, { params }: RouteContext) {
 
       return created;
     });
+
+    if (status) {
+      revalidateTag("incidents", { expire: 0 });
+    }
 
     return NextResponse.json(
       {

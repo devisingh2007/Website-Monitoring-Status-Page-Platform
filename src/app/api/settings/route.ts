@@ -1,11 +1,11 @@
+import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guards";
 import connectDB from "@/lib/db";
 import { getWorkspaceSettingsPayload } from "@/lib/queries/settings";
-import { Settings } from "@/models";
-import { SETTINGS_ID } from "@/models/Settings";
+import Settings, { SETTINGS_ID } from "@/models/Settings";
 
 const ALLOWED_INTERVALS = [300, 600, 900, 1200, 1500, 1800] as const;
 const ALLOWED_RETENTION_DAYS = [7, 14, 30, 60, 90] as const;
@@ -207,6 +207,8 @@ export async function PATCH(request: Request) {
       { $set: updatePayload },
       { upsert: true, new: true, runValidators: true },
     ).lean();
+
+    revalidateTag("workspace-settings", { expire: 0 });
 
     return NextResponse.json(
       {

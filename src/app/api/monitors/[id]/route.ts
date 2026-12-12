@@ -1,7 +1,11 @@
+import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import {Monitor,CheckResult,Incident,IncidentHistory} from "@/models";
+import CheckResult from "@/models/CheckResult";
+import Incident from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
+import Monitor from "@/models/Monitor";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { canAccessProjectById } from "@/lib/auth/scoping";
@@ -316,6 +320,8 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
 
     await monitor.save();
 
+    revalidateTag(`monitor-${id}`, { expire: 0 });
+
     return NextResponse.json(
       {
         success: true,
@@ -433,6 +439,11 @@ export async function DELETE(_request: Request,{ params }: RouteContext) {
         incidentHistories: historyResult.deletedCount,
       };
     });
+
+    revalidateTag(`monitor-${id}`, { expire: 0 });
+    if (deletedCounts.incidents > 0) {
+      revalidateTag("incidents", { expire: 0 });
+    }
 
     return NextResponse.json(
       {

@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
 import {
@@ -6,7 +7,11 @@ import {
   getAccessibleMonitorIds,
 } from "@/lib/auth/scoping";
 import connectDB from "@/lib/db";
-import { Incident, IncidentHistory } from "@/models";
+import Incident from "@/models/Incident";
+import IncidentHistory from "@/models/IncidentHistory";
+import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
+import type { UserRole } from "@/models/User";
 import type {
   Incident as IncidentDto,
   IncidentMonitor,
@@ -94,23 +99,55 @@ function serializeIncident(doc: RawIncidentDoc): IncidentDto {
   };
 }
 
+async function getCachedOpenIncidentCount(
+  userId: string,
+  role: UserRole,
+): Promise<number> {
+  "use cache";
+  cacheLife("incidentsSummary");
+  cacheTag("incidents", `incidents-user-${userId}`);
+
+  await connectDB();
+
+  if (role === "admin") {
+    return Incident.countDocuments({
+      status: { $in: [...OPEN_INCIDENT_STATUSES] },
+    });
+  }
+
+  const projects = await Project.find({
+    userId: new mongoose.Types.ObjectId(userId),
+  })
+    .select("_id")
+    .lean();
+
+  if (projects.length === 0) {
+    return 0;
+  }
+
+  const monitors = await Monitor.find({
+    projectId: { $in: projects.map((project) => project._id) },
+  })
+    .select("_id")
+    .lean();
+
+  if (monitors.length === 0) {
+    return 0;
+  }
+
+  return Incident.countDocuments({
+    monitorId: { $in: monitors.map((monitor) => monitor._id) },
+    status: { $in: [...OPEN_INCIDENT_STATUSES] },
+  });
+}
+
 /**
  * Counts active (non-resolved) incidents accessible to the given user.
  */
 export async function getOpenIncidentCount(
   user: AuthenticatedUser,
 ): Promise<number> {
-  await connectDB();
-
-  const monitorIds = await getAccessibleMonitorIds(user);
-  if (monitorIds !== null && monitorIds.length === 0) {
-    return 0;
-  }
-
-  return Incident.countDocuments({
-    ...(monitorIds !== null ? { monitorId: { $in: monitorIds } } : {}),
-    status: { $in: [...OPEN_INCIDENT_STATUSES] },
-  });
+  return getCachedOpenIncidentCount(user.id, user.role);
 }
 
 export type IncidentsListResult =

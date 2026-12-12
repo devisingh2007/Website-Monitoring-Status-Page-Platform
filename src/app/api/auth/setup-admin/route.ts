@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
@@ -11,7 +13,8 @@ import {
   parseJsonRequest,
 } from "@/lib/auth/route-helpers";
 import { safeCompareSecrets } from "@/lib/monitoring/cron-auth";
-import { User } from "@/models";
+import { getAdminSetupStatus } from "@/lib/queries/auth";
+import User from "@/models/User";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
@@ -32,18 +35,13 @@ const setupAdminSchema = z.object({
 
 export async function GET() {
   try {
-    await connectDB();
-
-    const adminExists = Boolean(await User.exists({ role: "admin" }));
-    const requiresSetupSecret = Boolean(process.env.ADMIN_SETUP_SECRET?.trim());
+    await connection();
+    const status = await getAdminSetupStatus();
 
     return NextResponse.json(
       {
         success: true,
-        data: {
-          needsAdminSetup: !adminExists,
-          requiresSetupSecret,
-        },
+        data: status,
       },
       {
         status: 200,
@@ -51,6 +49,7 @@ export async function GET() {
       },
     );
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET /api/auth/setup-admin Error:", error);
 
     return NextResponse.json(
@@ -155,6 +154,8 @@ export async function POST(request: Request) {
       tokenVersion: 0,
       lastLoginAt: new Date(),
     });
+
+    revalidateTag("admin-setup", { expire: 0 });
 
     return createAuthSessionResponse({
       user,

@@ -12,12 +12,23 @@ interface IncidentManagerOptions {
   errorMessage?: string | null;
 }
 
+export type MonitorIncidentAction =
+  | "incident_created"
+  | "existing_incident"
+  | "incident_resolved"
+  | "no_action";
+
+export interface MonitorIncidentResult {
+  action: MonitorIncidentAction;
+  incident: (IncidentLook & { _id: mongoose.Types.ObjectId }) | null;
+}
+
 export async function manageMonitorIncident({
   monitorId,
   monitorName,
   monitorStatus,
   errorMessage,
-}: IncidentManagerOptions) {
+}: IncidentManagerOptions): Promise<MonitorIncidentResult> {
   await connectDB();
 
   let action:
