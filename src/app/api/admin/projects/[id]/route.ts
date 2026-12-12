@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
@@ -130,9 +130,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
-    if (userId !== undefined) {
-      revalidateTag("incidents", { expire: 0 });
-    }
+    revalidateCacheTags([
+      CACHE_TAGS.projects,
+      CACHE_TAGS.monitors,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+      ...(userId !== undefined ? [CACHE_TAGS.incidents] : []),
+    ]);
 
     const populatedOwner =
       updated.userId &&

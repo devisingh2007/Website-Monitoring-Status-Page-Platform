@@ -1,5 +1,5 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { CACHE_TAGS, monitorTag, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import Monitor from "@/models/Monitor";
 import {
@@ -168,21 +168,29 @@ async function handleCronMonitorCheck(request: Request) {
       }
     }
 
-    let incidentsChanged = false;
+    const tagsToRevalidate = new Set<string>([
+      CACHE_TAGS.monitors,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
+
+    let hasSuccess = false;
     for (const item of results) {
       if (item.success) {
-        revalidateTag(`monitor-${item.monitorId}`, "max");
+        hasSuccess = true;
+        tagsToRevalidate.add(monitorTag(item.monitorId));
         if (
           item.incidentAction === "incident_created" ||
           item.incidentAction === "incident_resolved"
         ) {
-          incidentsChanged = true;
+          tagsToRevalidate.add(CACHE_TAGS.incidents);
         }
       }
     }
 
-    if (incidentsChanged) {
-      revalidateTag("incidents", "max");
+    if (hasSuccess) {
+      revalidateCacheTags([...tagsToRevalidate], "max");
     }
 
     return jsonNoStore({

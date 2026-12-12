@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
@@ -201,7 +201,12 @@ export async function POST(request: Request) {
       return incident;
     });
 
-    revalidateTag("incidents", { expire: 0 });
+    revalidateCacheTags([
+      CACHE_TAGS.incidents,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       {

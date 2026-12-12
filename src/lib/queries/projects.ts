@@ -1,9 +1,12 @@
+import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
-import { canAccessProject, getProjectScopeFilter } from "@/lib/auth/scoping";
+import { canAccessProject } from "@/lib/auth/scoping";
+import { CACHE_TAGS, userProjectsTag } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
+import type { UserRole } from "@/models/User";
 import type { Project as ProjectType, ProjectMonitor } from "@/types/project";
 
 export interface SerializedProject extends ProjectType {
@@ -58,20 +61,34 @@ function serializeProject(project: {
   };
 }
 
+async function getCachedProjectsList(
+  userId: string,
+  role: UserRole,
+): Promise<SerializedProject[]> {
+  "use cache";
+  cacheLife("workspaceData");
+  cacheTag(CACHE_TAGS.projects, userProjectsTag(userId));
+
+  await connectDB();
+
+  const scopeFilter =
+    role === "admin" ? {} : { userId: new mongoose.Types.ObjectId(userId) };
+
+  const projects = await Project.find(scopeFilter)
+    .select("userId name description slug isActive createdAt updatedAt")
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return projects.map((project) => serializeProject(project));
+}
+
 /**
  * Loads projects scoped to the authenticated user.
  */
 export async function getProjectsList(
   user: AuthenticatedUser,
 ): Promise<SerializedProject[]> {
-  await connectDB();
-
-  const projects = await Project.find(getProjectScopeFilter(user))
-    .select("userId name description slug isActive createdAt updatedAt")
-    .sort({ createdAt: -1 })
-    .lean();
-
-  return projects.map((project) => serializeProject(project));
+  return getCachedProjectsList(user.id, user.role);
 }
 
 /**

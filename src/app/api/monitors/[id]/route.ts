@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { CACHE_TAGS, monitorTag, revalidateCacheTags } from "@/lib/cache-tags";
 import CheckResult from "@/models/CheckResult";
 import Incident from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
@@ -320,7 +320,13 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
 
     await monitor.save();
 
-    revalidateTag(`monitor-${id}`, { expire: 0 });
+    revalidateCacheTags([
+      monitorTag(id),
+      CACHE_TAGS.monitors,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       {
@@ -440,10 +446,14 @@ export async function DELETE(_request: Request,{ params }: RouteContext) {
       };
     });
 
-    revalidateTag(`monitor-${id}`, { expire: 0 });
-    if (deletedCounts.incidents > 0) {
-      revalidateTag("incidents", { expire: 0 });
-    }
+    revalidateCacheTags([
+      monitorTag(id),
+      CACHE_TAGS.monitors,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+      ...(deletedCounts.incidents > 0 ? [CACHE_TAGS.incidents] : []),
+    ]);
 
     return NextResponse.json(
       {

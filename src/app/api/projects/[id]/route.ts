@@ -1,6 +1,11 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import {
+  CACHE_TAGS,
+  revalidateCacheTags,
+  userProjectsTag,
+} from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import {
@@ -111,6 +116,13 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
     await Project.findByIdAndDelete(id);
 
+    revalidateCacheTags([
+      CACHE_TAGS.projects,
+      ...(project.userId ? [userProjectsTag(project.userId.toString())] : []),
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
+
     return NextResponse.json(
       {
         success: true,
@@ -195,6 +207,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     await project.save();
+
+    revalidateCacheTags([
+      CACHE_TAGS.projects,
+      ...(project.userId ? [userProjectsTag(project.userId.toString())] : []),
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       { success: true, message: "Project updated successfully", data: project },

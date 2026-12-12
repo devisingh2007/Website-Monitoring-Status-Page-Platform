@@ -1,11 +1,13 @@
+import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
-import { checkMonitorAccess, getProjectScopeFilter } from "@/lib/auth/scoping";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import CheckResult from "@/models/CheckResult";
 import Incident from "@/models/Incident";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
+import type { UserRole } from "@/models/User";
 import type { AnalyticsData, AnalyticsRange } from "@/types/analytics";
 
 export const ANALYTICS_RANGE_HOURS: Record<AnalyticsRange, number> = {
@@ -112,40 +114,28 @@ function buildTimeBuckets(range: AnalyticsRange, now: Date): Date[] {
 /**
  * Computes scoped uptime, response-time, and incident analytics across projects/monitors.
  */
-export async function getAnalyticsData(
-  user: AuthenticatedUser,
-  { range, projectId, monitorId }: AnalyticsFilterInput,
+async function getCachedAnalyticsData(
+  userId: string,
+  role: UserRole,
+  rangeParam: AnalyticsRange,
+  projectIdParam: string | null,
+  monitorIdParam: string | null,
 ): Promise<AnalyticsQueryResult> {
-  const rangeParam = (range || "7d") as AnalyticsRange;
-  const projectIdParam = projectId ?? null;
-  const monitorIdParam = monitorId ?? null;
-
-  if (!Object.hasOwn(ANALYTICS_RANGE_HOURS, rangeParam)) {
-    return { ok: false, status: 400, message: "Invalid analytics time range" };
-  }
-
-  if (
-    projectIdParam &&
-    projectIdParam !== "all" &&
-    !mongoose.Types.ObjectId.isValid(projectIdParam)
-  ) {
-    return { ok: false, status: 400, message: "Invalid project ID" };
-  }
-
-  if (
-    monitorIdParam &&
-    monitorIdParam !== "all" &&
-    !mongoose.Types.ObjectId.isValid(monitorIdParam)
-  ) {
-    return { ok: false, status: 400, message: "Invalid monitor ID" };
-  }
+  "use cache";
+  cacheLife("monitorAnalytics");
+  cacheTag(
+    CACHE_TAGS.analytics,
+    CACHE_TAGS.monitors,
+    CACHE_TAGS.incidents,
+    CACHE_TAGS.projects,
+  );
 
   await connectDB();
 
   let projects;
   let allMonitorsRaw: PopulatedMonitor[];
 
-  if (user.role === "admin") {
+  if (role === "admin") {
     [projects, allMonitorsRaw] = await Promise.all([
       Project.find({})
         .select("_id name slug")
@@ -168,7 +158,9 @@ export async function getAnalyticsData(
       return { ok: false, status: 404, message: "Project not found" };
     }
   } else {
-    projects = await Project.find(getProjectScopeFilter(user))
+    projects = await Project.find({
+      userId: new mongoose.Types.ObjectId(userId),
+    })
       .select("_id name slug")
       .sort({ name: 1 })
       .lean();
@@ -207,18 +199,15 @@ export async function getAnalyticsData(
     monitorIdParam !== "all" &&
     !allMonitorsRaw.some((monitor) => monitor._id.toString() === monitorIdParam)
   ) {
-    const access = await checkMonitorAccess(user, monitorIdParam);
-    if (!access.exists) {
+    const monitorExists = await Monitor.exists({ _id: monitorIdParam });
+    if (!monitorExists) {
       return { ok: false, status: 404, message: "Monitor not found" };
     }
-    if (!access.allowed) {
-      return {
-        ok: false,
-        status: 403,
-        message:
-          "Forbidden: You do not have access to this monitor's analytics",
-      };
-    }
+    return {
+      ok: false,
+      status: 403,
+      message: "Forbidden: You do not have access to this monitor's analytics",
+    };
   }
 
   const normalizedMonitors = allMonitorsRaw.map((m) => {
@@ -610,4 +599,44 @@ export async function getAnalyticsData(
       },
     },
   };
+}
+
+/**
+ * Computes scoped uptime, response-time, and incident analytics across projects/monitors.
+ */
+export async function getAnalyticsData(
+  user: AuthenticatedUser,
+  { range, projectId, monitorId }: AnalyticsFilterInput,
+): Promise<AnalyticsQueryResult> {
+  const rangeParam = (range || "7d") as AnalyticsRange;
+  const projectIdParam = projectId ?? null;
+  const monitorIdParam = monitorId ?? null;
+
+  if (!Object.hasOwn(ANALYTICS_RANGE_HOURS, rangeParam)) {
+    return { ok: false, status: 400, message: "Invalid analytics time range" };
+  }
+
+  if (
+    projectIdParam &&
+    projectIdParam !== "all" &&
+    !mongoose.Types.ObjectId.isValid(projectIdParam)
+  ) {
+    return { ok: false, status: 400, message: "Invalid project ID" };
+  }
+
+  if (
+    monitorIdParam &&
+    monitorIdParam !== "all" &&
+    !mongoose.Types.ObjectId.isValid(monitorIdParam)
+  ) {
+    return { ok: false, status: 400, message: "Invalid monitor ID" };
+  }
+
+  return getCachedAnalyticsData(
+    user.id,
+    user.role,
+    rangeParam,
+    projectIdParam,
+    monitorIdParam,
+  );
 }

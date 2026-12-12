@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
+import {
+  CACHE_TAGS,
+  revalidateCacheTags,
+  userProjectsTag,
+} from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import {
@@ -93,6 +98,13 @@ export async function POST(request: Request) {
       description: trimmedDescription,
       slug: normalizedSlug,
     });
+
+    revalidateCacheTags([
+      CACHE_TAGS.projects,
+      userProjectsTag(auth.user.id),
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       {

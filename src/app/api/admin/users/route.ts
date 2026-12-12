@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/guards";
 import { hashPassword } from "@/lib/auth/password";
@@ -120,6 +121,8 @@ export async function POST(request: Request) {
       tokenVersion: 0,
       lastLoginAt: null,
     });
+
+    revalidateCacheTags([CACHE_TAGS.users, CACHE_TAGS.adminOverview]);
 
     return NextResponse.json(
       {

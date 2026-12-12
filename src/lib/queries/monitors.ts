@@ -1,9 +1,12 @@
+import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
-import { canAccessProject, getAccessibleProjectIds } from "@/lib/auth/scoping";
+import { canAccessProject } from "@/lib/auth/scoping";
+import { CACHE_TAGS, userMonitorsTag } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import Monitor from "@/models/Monitor";
-import "@/models/Project";
+import Project from "@/models/Project";
+import type { UserRole } from "@/models/User";
 
 export interface SerializedMonitorProject {
   _id: string;
@@ -104,23 +107,30 @@ function serializeMonitor(
   };
 }
 
-/**
- * Loads all monitors accessible to the authenticated user with project metadata.
- */
-export async function getMonitorsList(
-  user: AuthenticatedUser,
+async function getCachedMonitorsList(
+  userId: string,
+  role: UserRole,
 ): Promise<SerializedMonitorItem[]> {
+  "use cache";
+  cacheLife("workspaceData");
+  cacheTag(CACHE_TAGS.monitors, userMonitorsTag(userId));
+
   await connectDB();
 
-  const accessibleProjectIds = await getAccessibleProjectIds(user);
-  if (accessibleProjectIds !== null && accessibleProjectIds.length === 0) {
-    return [];
-  }
+  let filter: Record<string, unknown> = {};
+  if (role !== "admin") {
+    const projects = await Project.find({
+      userId: new mongoose.Types.ObjectId(userId),
+    })
+      .select("_id")
+      .lean();
 
-  const filter =
-    accessibleProjectIds === null
-      ? {}
-      : { projectId: { $in: accessibleProjectIds } };
+    if (projects.length === 0) {
+      return [];
+    }
+
+    filter = { projectId: { $in: projects.map((project) => project._id) } };
+  }
 
   const monitors = await Monitor.find(filter)
     .select(
@@ -131,6 +141,15 @@ export async function getMonitorsList(
     .lean<RawMonitorDoc[]>();
 
   return monitors.map((monitor) => serializeMonitor(monitor, false));
+}
+
+/**
+ * Loads all monitors accessible to the authenticated user with project metadata.
+ */
+export async function getMonitorsList(
+  user: AuthenticatedUser,
+): Promise<SerializedMonitorItem[]> {
+  return getCachedMonitorsList(user.id, user.role);
 }
 
 /**

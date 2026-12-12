@@ -1,10 +1,13 @@
-import type mongoose from "mongoose";
+import { cacheLife, cacheTag } from "next/cache";
+import mongoose from "mongoose";
 import type { AuthenticatedUser } from "@/lib/auth/guards";
-import { getAccessibleMonitorIds } from "@/lib/auth/scoping";
+import { CACHE_TAGS, userDashboardTag } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import CheckResult from "@/models/CheckResult";
 import Incident from "@/models/Incident";
 import Monitor from "@/models/Monitor";
+import Project from "@/models/Project";
+import type { UserRole } from "@/models/User";
 import type { CheckInfo, DashboardData, IncidentInfo } from "@/types/dashboard";
 
 interface HourlyTrendAggRow {
@@ -82,14 +85,43 @@ function buildHourlyTrend(now: Date, trendRows: HourlyTrendAggRow[]) {
 /**
  * Queries and serializes workspace dashboard metrics, 24h uptime trend, and recent activity.
  */
-export async function getDashboardData(
-  user: AuthenticatedUser,
+async function getCachedDashboardData(
+  userId: string,
+  role: UserRole,
 ): Promise<DashboardData> {
+  "use cache";
+  cacheLife("dashboardMetrics");
+  cacheTag(
+    CACHE_TAGS.dashboard,
+    userDashboardTag(userId),
+    CACHE_TAGS.monitors,
+    CACHE_TAGS.incidents,
+  );
+
   await connectDB();
 
   const now = new Date();
   const last24Hours = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const accessibleMonitorIds = await getAccessibleMonitorIds(user);
+
+  let accessibleMonitorIds: mongoose.Types.ObjectId[] | null = null;
+  if (role !== "admin") {
+    const projects = await Project.find({
+      userId: new mongoose.Types.ObjectId(userId),
+    })
+      .select("_id")
+      .lean();
+
+    if (projects.length === 0) {
+      accessibleMonitorIds = [];
+    } else {
+      const monitors = await Monitor.find({
+        projectId: { $in: projects.map((project) => project._id) },
+      })
+        .select("_id")
+        .lean();
+      accessibleMonitorIds = monitors.map((monitor) => monitor._id);
+    }
+  }
 
   if (accessibleMonitorIds !== null && accessibleMonitorIds.length === 0) {
     return {
@@ -243,4 +275,13 @@ export async function getDashboardData(
     recentIncidents,
     recentChecks,
   };
+}
+
+/**
+ * Queries and serializes workspace dashboard metrics, 24h uptime trend, and recent activity.
+ */
+export async function getDashboardData(
+  user: AuthenticatedUser,
+): Promise<DashboardData> {
+  return getCachedDashboardData(user.id, user.role);
 }

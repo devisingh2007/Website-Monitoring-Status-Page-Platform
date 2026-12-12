@@ -1,4 +1,6 @@
+import { cacheLife, cacheTag } from "next/cache";
 import mongoose from "mongoose";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import CheckResult from "@/models/CheckResult";
 import CronLock from "@/models/CronLock";
@@ -64,6 +66,16 @@ export interface AdminOverviewData {
  * Aggregates global platform metrics, recent accounts, and cron system status for admins.
  */
 export async function getAdminOverviewData(): Promise<AdminOverviewData> {
+  "use cache";
+  cacheLife("dashboardMetrics");
+  cacheTag(
+    CACHE_TAGS.adminOverview,
+    CACHE_TAGS.users,
+    CACHE_TAGS.projects,
+    CACHE_TAGS.monitors,
+    CACHE_TAGS.incidents,
+  );
+
   await connectDB();
 
   const now = new Date();

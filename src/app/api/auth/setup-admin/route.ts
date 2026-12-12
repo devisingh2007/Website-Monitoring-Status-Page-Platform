@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse, connection } from "next/server";
 import { z } from "zod";
+import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { consumeRateLimit, getClientIp } from "@/lib/auth/rate-limit";
@@ -155,7 +155,11 @@ export async function POST(request: Request) {
       lastLoginAt: new Date(),
     });
 
-    revalidateTag("admin-setup", { expire: 0 });
+    revalidateCacheTags([
+      CACHE_TAGS.adminSetup,
+      CACHE_TAGS.users,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return createAuthSessionResponse({
       user,

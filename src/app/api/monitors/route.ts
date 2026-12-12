@@ -2,6 +2,12 @@ import connectDB from "@/lib/db";
 import mongoose from "mongoose";
 import { unstable_rethrow } from "next/navigation";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  CACHE_TAGS,
+  revalidateCacheTags,
+  userDashboardTag,
+  userMonitorsTag,
+} from "@/lib/cache-tags";
 import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
 import { canAccessProject } from "@/lib/auth/scoping";
@@ -266,6 +272,15 @@ export async function POST(request: NextRequest) {
       lastCheckedAt: null,
       lastResponseTime: null,
     });
+
+    revalidateCacheTags([
+      CACHE_TAGS.monitors,
+      userMonitorsTag(auth.user.id),
+      CACHE_TAGS.dashboard,
+      userDashboardTag(auth.user.id),
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       {

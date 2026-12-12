@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { parseJsonRequest } from "@/lib/auth/route-helpers";
@@ -274,7 +274,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return incident;
     });
 
-    revalidateTag("incidents", { expire: 0 });
+    revalidateCacheTags([
+      CACHE_TAGS.incidents,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       {
@@ -360,7 +365,12 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       await Incident.findByIdAndDelete(id, sessionOption);
     });
 
-    revalidateTag("incidents", { expire: 0 });
+    revalidateCacheTags([
+      CACHE_TAGS.incidents,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+    ]);
 
     return NextResponse.json(
       {

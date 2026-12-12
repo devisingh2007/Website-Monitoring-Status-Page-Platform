@@ -1,6 +1,6 @@
-import { revalidateTag } from "next/cache";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
+import { CACHE_TAGS, monitorTag, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { canAccessProjectById } from "@/lib/auth/scoping";
@@ -50,13 +50,18 @@ export async function POST(_request: Request, { params }: RouteContext) {
     }
 
     const result = await runMonitorCheck(id);
-    revalidateTag(`monitor-${id}`, { expire: 0 });
-    if (
+    const incidentsChanged =
       result.incidentResult?.action === "incident_created" ||
-      result.incidentResult?.action === "incident_resolved"
-    ) {
-      revalidateTag("incidents", { expire: 0 });
-    }
+      result.incidentResult?.action === "incident_resolved";
+
+    revalidateCacheTags([
+      monitorTag(id),
+      CACHE_TAGS.monitors,
+      CACHE_TAGS.dashboard,
+      CACHE_TAGS.analytics,
+      CACHE_TAGS.adminOverview,
+      ...(incidentsChanged ? [CACHE_TAGS.incidents] : []),
+    ]);
     return NextResponse.json({
       success: true,
       message: "Monitor check complete",
