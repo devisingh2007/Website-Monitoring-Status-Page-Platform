@@ -8,6 +8,8 @@ import {
 } from "@/components/layout/NavbarUserSlot";
 import SidebarIncidentBadge from "@/components/layout/SidebarIncidentBadge";
 
+export const ensureStatic = "shell";
+
 export default function Layout({
   children,
 }: {

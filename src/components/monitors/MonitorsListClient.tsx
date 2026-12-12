@@ -60,10 +60,12 @@ function getStatusStyle(status: MonitorStatus) {
 
 interface MonitorsListClientProps {
   initialMonitors: SerializedMonitorItem[];
+  hideHeader?: boolean;
 }
 
 export default function MonitorsListClient({
   initialMonitors,
+  hideHeader = false,
 }: MonitorsListClientProps) {
   const [monitors, setMonitors] =
     useState<SerializedMonitorItem[]>(initialMonitors);
@@ -174,18 +176,43 @@ export default function MonitorsListClient({
   return (
     <div className="mx-auto max-w-7xl space-y-7">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Monitor Management
-          </h1>
+      {!hideHeader ? (
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Monitor Management
+            </h1>
 
-          <p className="mt-1 text-sm text-slate-500">
-            Manage and monitor all your websites and APIs.
-          </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Manage and monitor all your websites and APIs.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                className={refreshing ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
+
+            <Link
+              href="/monitors/new"
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
+            >
+              <Plus size={17} />
+              Create Monitor
+            </Link>
+          </div>
         </div>
-
-        <div className="flex items-center gap-2">
+      ) : (
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={() => void handleRefresh()}
@@ -198,16 +225,8 @@ export default function MonitorsListClient({
             />
             Refresh
           </button>
-
-          <Link
-            href="/monitors/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
-          >
-            <Plus size={17} />
-            Create Monitor
-          </Link>
         </div>
-      </div>
+      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

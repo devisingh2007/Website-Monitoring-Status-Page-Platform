@@ -25,6 +25,7 @@ export interface UserProfile {
 
 interface AccountSecurityPanelProps {
   initialProfile?: UserProfile;
+  hideHeader?: boolean;
 }
 
 interface MeResponse {
@@ -41,6 +42,7 @@ interface ApiActionResponse {
 
 export default function AccountSecurityPanel({
   initialProfile,
+  hideHeader = false,
 }: AccountSecurityPanelProps) {
   const router = useRouter();
 
@@ -221,14 +223,16 @@ export default function AccountSecurityPanel({
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          Account &amp; Security
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Manage your personal profile information and update your password.
-        </p>
-      </div>
+      {!hideHeader && (
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">
+            Account &amp; Security
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage your personal profile information and update your password.
+          </p>
+        </div>
+      )}
 
       {/* Account Overview + Profile Form */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

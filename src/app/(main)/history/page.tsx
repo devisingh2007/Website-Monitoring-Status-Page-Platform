@@ -1,16 +1,32 @@
-import { Suspense } from "react";
-import { RefreshCw } from "lucide-react";
+import { Suspense, ViewTransition } from "react";
+import { navigation } from "next/cache";
+import Link from "next/link";
+import { Globe, RefreshCw } from "lucide-react";
 import HistoryClient from "@/components/history/HistoryClient";
 import { requirePageUser } from "@/lib/auth/guards";
-import { getCheckHistoryData } from "@/lib/queries/history";
+import {
+  getCheckHistoryData,
+  parseHistorySearchParams,
+} from "@/lib/queries/history";
 
-async function HistoryContent() {
-  const user = await requirePageUser("client");
-  const result = await getCheckHistoryData(user, {
-    page: 1,
-    limit: 25,
-    range: "7d",
-  });
+type HistorySearchParamsPromise = Promise<
+  Record<string, string | string[] | undefined>
+>;
+
+async function HistoryContent({
+  searchParams,
+}: {
+  searchParams: HistorySearchParamsPromise;
+}) {
+  await navigation();
+
+  const [user, rawSearchParams] = await Promise.all([
+    requirePageUser("client"),
+    searchParams,
+  ]);
+
+  const parsed = parseHistorySearchParams(rawSearchParams);
+  const result = await getCheckHistoryData(user, parsed);
 
   const initialHistory = result.ok
     ? {
@@ -22,7 +38,12 @@ async function HistoryContent() {
     : {
         data: [],
         monitors: [],
-        pagination: { page: 1, limit: 25, total: 0, totalPages: 0 },
+        pagination: {
+          page: parsed.page,
+          limit: parsed.limit,
+          total: 0,
+          totalPages: 0,
+        },
         summary: {
           total: 0,
           successes: 0,
@@ -31,24 +52,63 @@ async function HistoryContent() {
         },
       };
 
+  const filterKey = `${parsed.range}:${parsed.monitorId}:${parsed.status}:${parsed.page}:${parsed.limit}`;
+
   return (
-    <HistoryClient
-      initialHistory={initialHistory}
-      initialReferenceMs={result.generatedAt}
-    />
+    <ViewTransition>
+      <HistoryClient
+        key={filterKey}
+        initialHistory={initialHistory}
+        initialReferenceMs={result.generatedAt}
+        initialFilters={parsed}
+        hideHeader
+      />
+    </ViewTransition>
   );
 }
 
-export default function HistoryPage() {
+export default function HistoryPage({
+  searchParams,
+}: {
+  searchParams: HistorySearchParamsPromise;
+}) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <RefreshCw className="h-7 w-7 animate-spin text-blue-600" />
+    <div className="mx-auto max-w-7xl space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-blue-600" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+              Monitoring Logs
+            </span>
+          </div>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+            Check History
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Inspect HTTP status codes, response latencies, and failure logs
+            across your monitors.
+          </p>
         </div>
-      }
-    >
-      <HistoryContent />
-    </Suspense>
+
+        <Link
+          href="/monitors"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+        >
+          <Globe size={15} className="text-slate-500" />
+          View Monitors
+        </Link>
+      </header>
+
+      <Suspense
+        fallback={
+          <div className="flex min-h-[50vh] items-center justify-center">
+            <RefreshCw className="h-7 w-7 animate-spin text-blue-600" />
+          </div>
+        }
+      >
+        <HistoryContent searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

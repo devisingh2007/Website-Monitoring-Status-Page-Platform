@@ -37,6 +37,7 @@ function formatAdminDate(value: string | null): string {
 
 interface AdminOverviewClientProps {
   initialData: AdminOverviewData;
+  hideHeader?: boolean;
 }
 
 /**
@@ -44,6 +45,7 @@ interface AdminOverviewClientProps {
  */
 export default function AdminOverviewClient({
   initialData,
+  hideHeader = false,
 }: AdminOverviewClientProps) {
   const [data, setData] = useState<AdminOverviewData>(initialData);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,30 +81,50 @@ export default function AdminOverviewClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Platform Overview
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            System health, account activity, and global monitor telemetry for{" "}
-            <span className="font-medium text-slate-700">
+      {!hideHeader ? (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Platform Overview
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              System health, account activity, and global monitor telemetry for{" "}
+              <span className="font-medium text-slate-700">
+                {data.system.workspaceName}
+              </span>
+              .
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Workspace:{" "}
+            <span className="font-semibold text-slate-700">
               {data.system.workspaceName}
             </span>
-            .
           </p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-60"
-        >
-          <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </button>
-      </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

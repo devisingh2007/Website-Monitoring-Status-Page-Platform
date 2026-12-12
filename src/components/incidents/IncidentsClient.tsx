@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -76,12 +76,14 @@ interface IncidentsClientProps {
   initialIncidents: Incident[];
   initialPagination: Pagination;
   initialReferenceMs: number;
+  hideHeader?: boolean;
 }
 
 export default function IncidentsClient({
   initialIncidents,
   initialPagination,
   initialReferenceMs,
+  hideHeader = false,
 }: IncidentsClientProps) {
   const [incidents, setIncidents] = useState<Incident[]>(initialIncidents);
   const [page, setPage] = useState(initialPagination.page || 1);
@@ -148,16 +150,20 @@ export default function IncidentsClient({
 
   const handleStatusChange = (value: string) => {
     setLoading(true);
-    setStatusFilter(value);
-    setPage(1);
-    setRequestKey((current) => current + 1);
+    startTransition(() => {
+      setStatusFilter(value);
+      setPage(1);
+      setRequestKey((current) => current + 1);
+    });
   };
 
   const handleSeverityChange = (value: string) => {
     setLoading(true);
-    setSeverityFilter(value);
-    setPage(1);
-    setRequestKey((current) => current + 1);
+    startTransition(() => {
+      setSeverityFilter(value);
+      setPage(1);
+      setRequestKey((current) => current + 1);
+    });
   };
 
   const { activeCount, resolvedCount, criticalCount } = useMemo(() => {
@@ -185,44 +191,60 @@ export default function IncidentsClient({
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className={hideHeader ? "space-y-6" : "space-y-6 p-4 sm:p-6 lg:p-8"}>
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-6 w-6 text-blue-600" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Incidents
-            </h1>
+      {!hideHeader ? (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-6 w-6 text-blue-600" />
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Incidents
+              </h1>
+            </div>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Monitor, investigate and manage service incidents.
+            </p>
           </div>
 
-          <p className="mt-1 text-sm text-slate-500">
-            Monitor, investigate and manage service incidents.
-          </p>
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={loading || refreshing}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
 
-        <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/incidents/new"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" />
+              Create Incident
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={handleRefresh}
             disabled={loading || refreshing}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
             />
             Refresh
           </button>
-
-          <Link
-            href="/incidents/new"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            Create Incident
-          </Link>
         </div>
-      </div>
+      )}
 
       {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

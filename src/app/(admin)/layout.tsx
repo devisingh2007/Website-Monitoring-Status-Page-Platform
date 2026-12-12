@@ -7,6 +7,8 @@ import {
   NavbarUserMenu,
 } from "@/components/layout/NavbarUserSlot";
 
+export const ensureStatic = "shell";
+
 export default function AdminLayout({
   children,
 }: {

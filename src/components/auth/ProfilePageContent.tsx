@@ -5,6 +5,7 @@ import type { UserRole } from "@/models/User";
 
 interface ProfilePageContentProps {
   requiredRole: UserRole;
+  hideHeader?: boolean;
 }
 
 /**
@@ -12,6 +13,7 @@ interface ProfilePageContentProps {
  */
 export default async function ProfilePageContent({
   requiredRole,
+  hideHeader = false,
 }: ProfilePageContentProps) {
   const user = await getCurrentUser();
 
@@ -23,5 +25,7 @@ export default async function ProfilePageContent({
     redirect(user.role === "admin" ? "/admin" : "/dashboard");
   }
 
-  return <AccountSecurityPanel initialProfile={user} />;
+  return (
+    <AccountSecurityPanel initialProfile={user} hideHeader={hideHeader} />
+  );
 }

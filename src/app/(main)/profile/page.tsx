@@ -4,15 +4,26 @@ import ProfilePageContent from "@/components/auth/ProfilePageContent";
 
 export default function ProfilePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-64 items-center justify-center gap-2.5 text-sm text-slate-500">
-          <Loader2 size={20} className="animate-spin" />
-          Loading account details...
-        </div>
-      }
-    >
-      <ProfilePageContent requiredRole="client" />
-    </Suspense>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">
+          Account &amp; Security
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Manage your personal profile information and update your password.
+        </p>
+      </div>
+
+      <Suspense
+        fallback={
+          <div className="flex min-h-64 items-center justify-center gap-2.5 text-sm text-slate-500">
+            <Loader2 size={20} className="animate-spin" />
+            Loading account details...
+          </div>
+        }
+      >
+        <ProfilePageContent requiredRole="client" hideHeader />
+      </Suspense>
+    </div>
   );
 }

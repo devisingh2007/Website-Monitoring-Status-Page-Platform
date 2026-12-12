@@ -20,10 +20,12 @@ interface SetupAdminSubmitResponse {
 
 interface SetupAdminClientProps {
   initialStatus: AdminSetupStatus;
+  hideHeader?: boolean;
 }
 
 export default function SetupAdminClient({
   initialStatus,
+  hideHeader = false,
 }: SetupAdminClientProps) {
   const router = useRouter();
 
@@ -132,18 +134,20 @@ export default function SetupAdminClient({
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-          <ShieldCheck size={14} />
-          One-Time Platform Setup
+      {!hideHeader && (
+        <div>
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+            <ShieldCheck size={14} />
+            One-Time Platform Setup
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">
+            Create Initial Admin
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Set up the primary administrator account to unlock the Admin Panel.
+          </p>
         </div>
-        <h1 className="text-xl font-bold text-slate-900">
-          Create Initial Admin
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Set up the primary administrator account to unlock the Admin Panel.
-        </p>
-      </div>
+      )}
 
       {error && (
         <div

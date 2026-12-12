@@ -8,6 +8,54 @@ import Monitor from "@/models/Monitor";
 export type CheckHistoryStatus = "success" | "failure";
 export type CheckHistoryTimeRange = "24h" | "7d" | "30d" | "all";
 
+const ALLOWED_HISTORY_LIMITS = new Set([10, 25, 50]);
+
+function getSingleParam(
+  value: string | string[] | undefined,
+): string | undefined {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value) && value.length > 0) return value[0];
+  return undefined;
+}
+
+export interface ParsedHistorySearchParams {
+  page: number;
+  limit: number;
+  monitorId: string;
+  status: "all" | CheckHistoryStatus;
+  range: CheckHistoryTimeRange;
+}
+
+/**
+ * Normalizes check history URL search params with safe defaults for SSR and pagination.
+ */
+export function parseHistorySearchParams(
+  rawParams: Record<string, string | string[] | undefined>,
+): ParsedHistorySearchParams {
+  const rawPage = Number(getSingleParam(rawParams.page) || 1);
+  const rawLimit = Number(getSingleParam(rawParams.limit) || 25);
+  const rawMonitorId = getSingleParam(rawParams.monitorId)?.trim();
+  const rawStatus = getSingleParam(rawParams.status);
+  const rawRange = getSingleParam(rawParams.range);
+
+  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const limit = ALLOWED_HISTORY_LIMITS.has(rawLimit) ? rawLimit : 25;
+  const monitorId =
+    rawMonitorId &&
+    rawMonitorId !== "all" &&
+    mongoose.Types.ObjectId.isValid(rawMonitorId)
+      ? rawMonitorId
+      : "all";
+  const status: "all" | CheckHistoryStatus =
+    rawStatus === "success" || rawStatus === "failure" ? rawStatus : "all";
+  const range: CheckHistoryTimeRange =
+    rawRange === "24h" || rawRange === "7d" || rawRange === "30d" || rawRange === "all"
+      ? rawRange
+      : "7d";
+
+  return { page, limit, monitorId, status, range };
+}
+
 export interface HistoryMonitorOption {
   _id: string;
   name: string;

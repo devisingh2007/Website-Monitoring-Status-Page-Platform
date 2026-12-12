@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import { Loader2 } from "lucide-react";
 import AdminUsersClient from "@/components/admin/AdminUsersClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -17,26 +17,41 @@ async function AdminUsersContent() {
   }
 
   return (
-    <AdminUsersClient
-      currentUserId={user.id}
-      initialUsers={result.data}
-      initialTotal={result.pagination.total}
-      initialTotalPages={result.pagination.totalPages}
-    />
+    <ViewTransition>
+      <AdminUsersClient
+        currentUserId={user.id}
+        initialUsers={result.data}
+        initialTotal={result.pagination.total}
+        initialTotalPages={result.pagination.totalPages}
+        hideHeader
+      />
+    </ViewTransition>
   );
 }
 
 export default function AdminUsersPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-64 items-center justify-center gap-2.5 text-sm text-slate-500">
-          <Loader2 size={20} className="animate-spin" />
-          Loading user accounts...
-        </div>
-      }
-    >
-      <AdminUsersContent />
-    </Suspense>
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          User Accounts
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Manage platform roles, active status, password resets, and session
+          revocation.
+        </p>
+      </header>
+
+      <Suspense
+        fallback={
+          <div className="flex min-h-64 items-center justify-center gap-2.5 text-sm text-slate-500">
+            <Loader2 size={20} className="animate-spin" />
+            Loading user accounts...
+          </div>
+        }
+      >
+        <AdminUsersContent />
+      </Suspense>
+    </div>
   );
 }

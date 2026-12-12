@@ -19,10 +19,12 @@ const PROJECT_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
 
 interface ProjectsListClientProps {
   initialProjects: Project[];
+  hideHeader?: boolean;
 }
 
 export default function ProjectsListClient({
   initialProjects,
+  hideHeader = false,
 }: ProjectsListClientProps) {
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [search, setSearch] = useState("");
@@ -67,27 +69,52 @@ export default function ProjectsListClient({
   return (
     <div className="mx-auto max-w-7xl space-y-7">
       {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-medium text-blue-600">
-            WORKSPACE / PROJECTS
-          </p>
+      {!hideHeader ? (
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-medium text-blue-600">
+              WORKSPACE / PROJECTS
+            </p>
 
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            Manage Projects
-          </h2>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+              Manage Projects
+            </h2>
 
-          <p className="mt-1 text-sm text-slate-500">
-            Organize and manage your website and API monitoring projects.
-          </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Organize and manage your website and API monitoring projects.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                className={refreshing ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
+
+            <Link
+              href="/projects/new"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
+            >
+              <Plus size={18} />
+              Create Project
+            </Link>
+          </div>
         </div>
-
-        <div className="flex items-center gap-2">
+      ) : (
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={() => void handleRefresh()}
             disabled={refreshing}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -95,16 +122,8 @@ export default function ProjectsListClient({
             />
             Refresh
           </button>
-
-          <Link
-            href="/projects/new"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Plus size={18} />
-            Create Project
-          </Link>
         </div>
-      </div>
+      )}
 
       {/* Search and Project Count */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">

@@ -54,6 +54,7 @@ interface AdminUsersClientProps {
   initialUsers: AdminUserRow[];
   initialTotal: number;
   initialTotalPages: number;
+  hideHeader?: boolean;
 }
 
 /**
@@ -64,6 +65,7 @@ export default function AdminUsersClient({
   initialUsers,
   initialTotal,
   initialTotalPages,
+  hideHeader = false,
 }: AdminUsersClientProps) {
   const [users, setUsers] = useState<AdminUserRow[]>(initialUsers);
   const [total, setTotal] = useState(initialTotal);
@@ -271,38 +273,67 @@ export default function AdminUsersClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            User Accounts
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage platform roles, active status, password resets, and session
-            revocation ({total} total).
-          </p>
-        </div>
+      {!hideHeader ? (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              User Accounts
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Manage platform roles, active status, password resets, and session
+              revocation ({total} total).
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={triggerReload}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={triggerReload}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+              Refresh
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            <Plus size={16} />
-            Create User
-          </button>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              <Plus size={16} />
+              Create User
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-medium text-slate-500">
+            {total} total accounts
+          </span>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={triggerReload}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+              Refresh
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              <Plus size={16} />
+              Create User
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         <AdminSearchBar
