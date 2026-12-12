@@ -14,13 +14,21 @@ export default function NotFound() {
         <p className="mt-2 text-sm text-slate-500">
           The monitoring route you requested does not exist or has been moved.
         </p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-        >
-          <ArrowLeft size={16} />
-          Return to Workspace
-        </Link>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Return to Workspace
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            Sign In
+          </Link>
+        </div>
       </div>
     </div>
   );

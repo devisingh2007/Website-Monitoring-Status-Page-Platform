@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import ProjectDetailsClient from "@/components/projects/ProjectDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -16,15 +17,7 @@ async function ProjectDetailsContent({
   const result = await getProjectDetails(user, id);
 
   if (!result.ok) {
-    return (
-      <ProjectDetailsClient
-        projectId={id}
-        initialProject={null}
-        initialMonitors={[]}
-        initialStats={{ total: 0, operational: 0, down: 0, paused: 0 }}
-        initialError={result.message}
-      />
-    );
+    notFound();
   }
 
   return (

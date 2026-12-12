@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import MonitorDetailsClient from "@/components/monitors/MonitorDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorCheckResults } from "@/lib/queries/check-results";
@@ -17,13 +18,7 @@ async function MonitorDetailsContent({
 
   const detailResult = await getMonitorDetails(user, id);
   if (!detailResult.ok) {
-    return (
-      <MonitorDetailsClient
-        monitorId={id}
-        initialMonitor={null}
-        initialError={detailResult.message}
-      />
-    );
+    notFound();
   }
 
   const [initialAnalytics, historyResult] = await Promise.all([

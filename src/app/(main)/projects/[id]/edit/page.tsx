@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import EditProjectClient from "@/components/projects/EditProjectClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getProjectDetails } from "@/lib/queries/projects";
@@ -15,13 +16,7 @@ async function EditProjectContent({
   const result = await getProjectDetails(user, id);
 
   if (!result.ok) {
-    return (
-      <EditProjectClient
-        projectId={id}
-        initialProject={null}
-        initialError={result.message}
-      />
-    );
+    notFound();
   }
 
   return (

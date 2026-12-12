@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import EditMonitorClient from "@/components/monitors/EditMonitorClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -16,13 +17,7 @@ async function EditMonitorContent({
   const result = await getMonitorDetails(user, id);
 
   if (!result.ok) {
-    return (
-      <EditMonitorClient
-        monitorId={id}
-        initialMonitor={null}
-        initialError={result.message}
-      />
-    );
+    notFound();
   }
 
   return (

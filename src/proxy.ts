@@ -16,7 +16,6 @@ const PROTECTED_CLIENT_PREFIXES = [
   "/analytics",
   "/history",
   "/profile",
-  "/settings",
 ];
 
 function isProtectedClientPath(pathname: string): boolean {

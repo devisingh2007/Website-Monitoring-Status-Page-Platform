@@ -25,7 +25,6 @@ const pageTitles: Record<string, string> = {
   "/incidents/new": "Create Incident",
   "/history": "Check History",
   "/profile": "Account & Security",
-  "/settings": "Settings",
   "/admin": "Admin Overview",
   "/admin/users": "Users & Clients",
   "/admin/projects": "All Projects",
@@ -39,19 +38,17 @@ function NavbarPageTitle({ defaultTitle }: { defaultTitle: string }) {
 
   const pageTitle =
     pageTitles[pathname] ||
-    (pathname.startsWith("/admin/users/")
-      ? "User Details"
-      : pathname.startsWith("/admin/")
-        ? "Admin Panel"
-        : pathname.startsWith("/monitors/")
-          ? "Monitor Details"
-          : pathname.startsWith("/projects/")
-            ? "Project Details"
-            : pathname.startsWith("/incidents/")
-              ? "Incident Details"
-              : pathname.startsWith("/analytics/")
-                ? "Analytics"
-                : defaultTitle);
+    (pathname.startsWith("/admin/")
+      ? "Admin Panel"
+      : pathname.startsWith("/monitors/")
+        ? "Monitor Details"
+        : pathname.startsWith("/projects/")
+          ? "Project Details"
+          : pathname.startsWith("/incidents/")
+            ? "Incident Details"
+            : pathname.startsWith("/analytics/")
+              ? "Analytics"
+              : defaultTitle);
 
   return (
     <h1 className="truncate text-lg font-semibold text-slate-900">

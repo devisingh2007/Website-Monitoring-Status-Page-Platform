@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import IncidentDetailsClient from "@/components/incidents/IncidentDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -16,15 +17,7 @@ async function IncidentDetailsContent({
   const result = await getIncidentDetails(user, id, true);
 
   if (!result.ok) {
-    return (
-      <IncidentDetailsClient
-        incidentId={id}
-        initialIncident={null}
-        initialHistory={[]}
-        initialReferenceMs={result.generatedAt}
-        initialError={result.message}
-      />
-    );
+    notFound();
   }
 
   return (

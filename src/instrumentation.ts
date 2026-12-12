@@ -1,4 +1,5 @@
 import type { Instrumentation } from "next";
+import { reportServerError, scrubPii } from "@/lib/observability";
 
 /**
  * Registers server-side startup validation and request error telemetry.
@@ -19,7 +20,7 @@ export async function register() {
   }
 }
 
-export const onRequestError: Instrumentation.onRequestError = (
+export const onRequestError: Instrumentation.onRequestError = async (
   error,
   request,
   context,
@@ -28,14 +29,25 @@ export const onRequestError: Instrumentation.onRequestError = (
     error && typeof error === "object" && "digest" in error
       ? String((error as { digest?: unknown }).digest ?? "")
       : "";
+  const rawMessage = error instanceof Error ? error.message : String(error);
 
   console.error("[argus:request-error]", {
-    path: request.path,
+    path: scrubPii(request.path),
     method: request.method,
     routePath: context.routePath,
     routeType: context.routeType,
     renderSource: context.renderSource,
     digest: digest || undefined,
-    message: error instanceof Error ? error.message : String(error),
+    message: scrubPii(rawMessage),
+  });
+
+  await reportServerError({
+    digest: digest || undefined,
+    message: rawMessage,
+    path: request.path,
+    method: request.method,
+    routePath: context.routePath,
+    routeType: context.routeType,
+    renderSource: context.renderSource,
   });
 };
