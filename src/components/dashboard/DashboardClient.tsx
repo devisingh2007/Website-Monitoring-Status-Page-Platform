@@ -38,6 +38,12 @@ const DASHBOARD_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
 });
 
+const DASHBOARD_FULL_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 function formatDate(value: string): string {
   const date = new Date(value);
 
@@ -212,7 +218,7 @@ export default function DashboardClient({
       }
 
       setData(result.data);
-      setLastUpdated(new Date().toLocaleTimeString("en-IN"));
+      setLastUpdated(DASHBOARD_FULL_TIME_FORMATTER.format(new Date()));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong.",

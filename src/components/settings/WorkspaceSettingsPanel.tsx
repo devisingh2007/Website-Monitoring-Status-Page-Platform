@@ -35,6 +35,22 @@ interface WorkspaceSettingsPanelProps {
   initialSystem?: SettingsSystemInfo;
 }
 
+const SETTINGS_UPDATED_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+function formatSettingsUpdatedAt(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : SETTINGS_UPDATED_FORMATTER.format(parsed);
+}
+
 const DEFAULT_SETTINGS: WorkspaceSettings = {
   workspaceName: "ArgusSiteSentinel",
   timezone: "Asia/Kolkata",
@@ -844,8 +860,7 @@ export default function WorkspaceSettingsPanel({
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
               {form.updatedAt && (
                 <span className="text-xs text-slate-400">
-                  Last saved:{" "}
-                  {new Date(form.updatedAt).toLocaleString("en-IN")}
+                  Last saved: {formatSettingsUpdatedAt(form.updatedAt)}
                 </span>
               )}
 
