@@ -201,9 +201,9 @@ export default function ProjectDetailsClient({
             </div>
 
             <div className="min-w-0">
-              <h2 className="truncate text-2xl font-bold text-slate-900">
+              <h1 className="truncate text-2xl font-bold text-slate-900">
                 {project.name}
-              </h2>
+              </h1>
 
               <p className="mt-1 text-sm text-slate-500">{project.slug}</p>
             </div>

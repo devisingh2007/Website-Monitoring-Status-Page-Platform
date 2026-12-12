@@ -114,9 +114,15 @@ export default function SetupAdminClient({
           <CheckCircle2 size={24} />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-slate-900">
-            Initial Admin Already Configured
-          </h1>
+          {hideHeader ? (
+            <h2 className="text-lg font-bold text-slate-900">
+              Initial Admin Already Configured
+            </h2>
+          ) : (
+            <h1 className="text-lg font-bold text-slate-900">
+              Initial Admin Already Configured
+            </h1>
+          )}
           <p className="mt-1 text-sm text-slate-500">
             This platform already has an administrator account. Setup is locked
             for security.

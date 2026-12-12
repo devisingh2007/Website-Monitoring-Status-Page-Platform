@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import MonitorDetailsClient from "@/components/monitors/MonitorDetailsClient";
+
+export const metadata: Metadata = {
+  title: "Monitor Details",
+  description: "Inspect real-time uptime, response latency, and recent checks for a monitor.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorCheckResults } from "@/lib/queries/check-results";
 import { getMonitorAnalytics } from "@/lib/queries/monitor-analytics";

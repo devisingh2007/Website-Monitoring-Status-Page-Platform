@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Loader2 } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Edit Monitor",
+  description: "Update monitor target URL, interval, timeout, and status code rules.",
+};
 import EditMonitorClient from "@/components/monitors/EditMonitorClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorDetails } from "@/lib/queries/monitors";

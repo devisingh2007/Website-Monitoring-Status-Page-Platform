@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import AnalyticsPageSkeleton from "@/components/analytics/AnalyticsPageSkeleton";
 import AnalyticsUptimeClient from "@/components/analytics/views/AnalyticsUptimeClient";
+
+export const metadata: Metadata = {
+  title: "Uptime Analytics",
+  description: "Historical uptime SLA compliance and check breakdowns.",
+};
 import {
   type AnalyticsSearchParamsPromise,
   loadAnalyticsPageInitialState,

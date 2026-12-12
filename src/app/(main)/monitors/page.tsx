@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import Link from "next/link";
 import { Loader2, Plus } from "lucide-react";
 import MonitorsListClient from "@/components/monitors/MonitorsListClient";
+
+export const metadata: Metadata = {
+  title: "Monitors",
+  description: "View and manage website and API uptime monitors.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorsList } from "@/lib/queries/monitors";
 

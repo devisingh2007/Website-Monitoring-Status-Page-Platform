@@ -51,9 +51,9 @@ function NavbarPageTitle({ defaultTitle }: { defaultTitle: string }) {
               : defaultTitle);
 
   return (
-    <h1 className="truncate text-lg font-semibold text-slate-900">
+    <p className="truncate text-lg font-semibold text-slate-900">
       {pageTitle}
-    </h1>
+    </p>
   );
 }
 
@@ -84,9 +84,9 @@ export default function Navbar({
         <div className="min-w-0">
           <Suspense
             fallback={
-              <h1 className="truncate text-lg font-semibold text-slate-900">
+              <p className="truncate text-lg font-semibold text-slate-900">
                 {defaultTitle}
-              </h1>
+              </p>
             }
           >
             <NavbarPageTitle defaultTitle={defaultTitle} />

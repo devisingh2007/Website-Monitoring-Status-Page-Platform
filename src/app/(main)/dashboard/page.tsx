@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import { redirect } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getDashboardData } from "@/lib/queries/dashboard";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+  description: "Overview of monitor uptime, response times, and active incidents.",
+};
 
 const SERVER_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",

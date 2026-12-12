@@ -1,6 +1,9 @@
 import type { MetadataRoute } from "next";
+import { getSiteOrigin } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
+  const origin = getSiteOrigin();
+
   return {
     rules: [
       {
@@ -20,5 +23,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
+    sitemap: `${origin}/sitemap.xml`,
   };
 }

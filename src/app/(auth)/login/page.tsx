@@ -1,8 +1,18 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { Loader2 } from "lucide-react";
 import LoginClient from "@/components/auth/LoginClient";
 import { getAdminSetupStatus } from "@/lib/queries/auth";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+  description:
+    "Sign in to ArgusSiteSentinel to monitor websites, APIs, and uptime incidents.",
+  alternates: {
+    canonical: "/login",
+  },
+};
 
 type LoginSearchParams = Promise<{ next?: string | string[] }>;
 

@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import NewIncidentClient from "@/components/incidents/NewIncidentClient";
+
+export const metadata: Metadata = {
+  title: "Create Incident",
+  description: "Report a new incident and attach timeline tracking.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorsList } from "@/lib/queries/monitors";
 

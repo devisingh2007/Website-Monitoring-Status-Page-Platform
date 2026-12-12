@@ -1,8 +1,18 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { Loader2, ShieldCheck } from "lucide-react";
 import SetupAdminClient from "@/components/auth/SetupAdminClient";
 import { getAdminSetupStatus } from "@/lib/queries/auth";
+
+export const metadata: Metadata = {
+  title: "Initial Admin Setup",
+  description: "Configure the initial administrator account for ArgusSiteSentinel.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 async function SetupAdminContent() {
   await io();

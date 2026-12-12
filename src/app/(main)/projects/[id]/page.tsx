@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Loader2 } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Project Details",
+  description: "View monitors, uptime summary, and configuration for a monitoring project.",
+};
 import ProjectDetailsClient from "@/components/projects/ProjectDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getProjectDetails } from "@/lib/queries/projects";

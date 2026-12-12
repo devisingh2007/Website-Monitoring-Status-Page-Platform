@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import NewMonitorClient from "@/components/monitors/NewMonitorClient";
+
+export const metadata: Metadata = {
+  title: "Create Monitor",
+  description: "Add a new website or API endpoint monitor.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getProjectsList } from "@/lib/queries/projects";
 

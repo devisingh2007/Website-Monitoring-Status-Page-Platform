@@ -225,9 +225,9 @@ export default function AccountSecurityPanel({
     <div className="mx-auto max-w-4xl space-y-6">
       {!hideHeader && (
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-slate-900">
             Account &amp; Security
-          </h2>
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Manage your personal profile information and update your password.
           </p>

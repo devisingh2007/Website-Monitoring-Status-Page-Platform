@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import AnalyticsPageSkeleton from "@/components/analytics/AnalyticsPageSkeleton";
 import AnalyticsResponseTimeClient from "@/components/analytics/views/AnalyticsResponseTimeClient";
+
+export const metadata: Metadata = {
+  title: "Response Time Analytics",
+  description: "Latency percentiles and response time trends across monitors.",
+};
 import {
   type AnalyticsSearchParamsPromise,
   loadAnalyticsPageInitialState,

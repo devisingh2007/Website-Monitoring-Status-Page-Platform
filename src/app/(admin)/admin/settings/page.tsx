@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loader2, Settings } from "lucide-react";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Workspace Settings",
+  description: "Configure default check intervals, retention, alerts, and maintenance.",
+};
 import WorkspaceSettingsPanel from "@/components/settings/WorkspaceSettingsPanel";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getWorkspaceSettingsPayload } from "@/lib/queries/settings";

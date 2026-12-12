@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import AnalyticsPageSkeleton from "@/components/analytics/AnalyticsPageSkeleton";
 import AnalyticsAvailabilityClient from "@/components/analytics/views/AnalyticsAvailabilityClient";
+
+export const metadata: Metadata = {
+  title: "Availability Analytics",
+  description: "Detailed availability metrics across monitored endpoints.",
+};
 import {
   type AnalyticsSearchParamsPromise,
   loadAnalyticsPageInitialState,

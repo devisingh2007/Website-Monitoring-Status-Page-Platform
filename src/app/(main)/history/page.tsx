@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import { navigation } from "next/cache";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Check History",
+  description: "Browse historical HTTP check results, status codes, and failures.",
+};
 import { Globe, RefreshCw } from "lucide-react";
 import HistoryClient from "@/components/history/HistoryClient";
 import { requirePageUser } from "@/lib/auth/guards";

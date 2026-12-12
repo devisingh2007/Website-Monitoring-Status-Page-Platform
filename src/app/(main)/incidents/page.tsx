@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import Link from "next/link";
 import { Plus, RefreshCw, ShieldAlert } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Incidents",
+  description: "Track and resolve service incidents across monitored endpoints.",
+};
 import IncidentsClient from "@/components/incidents/IncidentsClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getIncidentsList } from "@/lib/queries/incidents";

@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Incident Details",
+  description: "Review incident status, severity, and resolution timeline updates.",
+};
 import IncidentDetailsClient from "@/components/incidents/IncidentDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getIncidentDetails } from "@/lib/queries/incidents";

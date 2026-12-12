@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import { Loader2 } from "lucide-react";
 import AdminOverviewClient from "@/components/admin/AdminOverviewClient";
+
+export const metadata: Metadata = {
+  title: "Admin Overview",
+  description: "Platform-wide monitoring, users, and system health overview.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getAdminOverviewData } from "@/lib/queries/admin";
 

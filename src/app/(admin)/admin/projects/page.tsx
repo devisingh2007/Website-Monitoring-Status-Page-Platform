@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import mongoose from "mongoose";
 import { Loader2 } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Admin Projects",
+  description: "Review and reassign workspace projects across owners.",
+};
 import AdminProjectsClient from "@/components/admin/AdminProjectsClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getAdminProjectsData } from "@/lib/queries/admin";

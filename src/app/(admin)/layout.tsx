@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import AdminDashboardLayout from "@/components/layout/AdminDashboardLayout";
 import {
   NavbarGreetingSkeleton,
@@ -8,6 +9,13 @@ import {
 } from "@/components/layout/NavbarUserSlot";
 
 export const ensureStatic = "shell";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default function AdminLayout({
   children,

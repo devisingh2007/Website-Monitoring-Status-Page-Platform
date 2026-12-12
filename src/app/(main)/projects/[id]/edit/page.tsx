@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import EditProjectClient from "@/components/projects/EditProjectClient";
+
+export const metadata: Metadata = {
+  title: "Edit Project",
+  description: "Update project name, slug, and description.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getProjectDetails } from "@/lib/queries/projects";
 

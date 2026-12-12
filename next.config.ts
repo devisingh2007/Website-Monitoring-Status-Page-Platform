@@ -74,6 +74,11 @@ const nextConfig: NextConfig = {
       ...(isHttpsOrigin ? ["upgrade-insecure-requests"] : []),
     ].join("; ");
 
+    const isNonProdDeployment =
+      (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") ||
+      (process.env.APP_ENV && process.env.APP_ENV !== "production") ||
+      process.env.NODE_ENV !== "production";
+
     const securityHeaders = [
       {
         key: "Content-Security-Policy",
@@ -96,6 +101,14 @@ const nextConfig: NextConfig = {
         value:
           "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=()",
       },
+      ...(isNonProdDeployment
+        ? [
+            {
+              key: "X-Robots-Tag",
+              value: "noindex, nofollow",
+            },
+          ]
+        : []),
       ...(process.env.NODE_ENV === "production"
         ? [
             {

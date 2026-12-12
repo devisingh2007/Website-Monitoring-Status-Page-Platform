@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import AnalyticsPageSkeleton from "@/components/analytics/AnalyticsPageSkeleton";
 import AnalyticsOverviewClient from "@/components/analytics/views/AnalyticsOverviewClient";
+
+export const metadata: Metadata = {
+  title: "Analytics",
+  description: "Reliability, uptime percentages, and latency insights.",
+};
 import {
   type AnalyticsSearchParamsPromise,
   loadAnalyticsPageInitialState,

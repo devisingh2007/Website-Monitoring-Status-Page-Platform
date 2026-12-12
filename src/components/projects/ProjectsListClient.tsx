@@ -76,9 +76,9 @@ export default function ProjectsListClient({
               WORKSPACE / PROJECTS
             </p>
 
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
               Manage Projects
-            </h2>
+            </h1>
 
             <p className="mt-1 text-sm text-slate-500">
               Organize and manage your website and API monitoring projects.

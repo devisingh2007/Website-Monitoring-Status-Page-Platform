@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import Link from "next/link";
 import { Loader2, Plus } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Projects",
+  description: "Organize and manage your website and API monitoring projects.",
+};
 import ProjectsListClient from "@/components/projects/ProjectsListClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getProjectsList } from "@/lib/queries/projects";
@@ -24,9 +30,9 @@ export default function ProjectsPage() {
           <p className="text-sm font-medium text-blue-600">
             WORKSPACE / PROJECTS
           </p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
             Manage Projects
-          </h2>
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Organize and manage your website and API monitoring projects.
           </p>

@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
 import { Loader2 } from "lucide-react";
 import AdminUsersClient from "@/components/admin/AdminUsersClient";
+
+export const metadata: Metadata = {
+  title: "Admin Users",
+  description: "Manage user accounts, roles, and access controls.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getAdminUsersData } from "@/lib/queries/admin";
 

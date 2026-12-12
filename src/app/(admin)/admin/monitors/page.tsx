@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import AdminMonitorsClient from "@/components/admin/AdminMonitorsClient";
+
+export const metadata: Metadata = {
+  title: "Admin Monitors",
+  description: "Inspect and manage all workspace monitors across users.",
+};
 import { requirePageUser } from "@/lib/auth/guards";
 import { getAdminMonitorsData } from "@/lib/queries/admin";
 

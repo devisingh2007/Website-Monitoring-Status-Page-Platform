@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import WebVitalsReporter from "@/components/telemetry/WebVitalsReporter";
+import { getSiteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,13 +16,28 @@ export const viewport: Viewport = {
   themeColor: "#f8fafc",
 };
 
+const defaultDescription =
+  "Monitor websites and APIs, track uptime, and manage incidents with ArgusSiteSentinel.";
+
 export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
   title: {
     default: "ArgusSiteSentinel",
     template: "%s | ArgusSiteSentinel",
   },
-  description:
-    "Monitor websites and APIs, track uptime, and manage incidents with ArgusSiteSentinel.",
+  description: defaultDescription,
+  openGraph: {
+    type: "website",
+    siteName: "ArgusSiteSentinel",
+    title: "ArgusSiteSentinel",
+    description: defaultDescription,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ArgusSiteSentinel",
+    description: defaultDescription,
+  },
 };
 
 export default function RootLayout({

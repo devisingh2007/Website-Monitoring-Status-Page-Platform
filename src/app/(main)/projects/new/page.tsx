@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, FolderKanban, Loader2 } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Create Project",
+  description: "Add a new project to your monitoring workspace.",
+};
 import NewProjectClient from "@/components/projects/NewProjectClient";
 import { requirePageUser } from "@/lib/auth/guards";
 
@@ -29,9 +35,9 @@ export default function CreateProjectPage() {
           </div>
 
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h1 className="text-2xl font-bold text-slate-900">
               Create Project
-            </h2>
+            </h1>
 
             <p className="mt-1 text-sm text-slate-500">
               Add a new project to your monitoring workspace.

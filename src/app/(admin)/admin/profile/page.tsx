@@ -1,14 +1,20 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import ProfilePageContent from "@/components/auth/ProfilePageContent";
+
+export const metadata: Metadata = {
+  title: "Admin Account & Security",
+  description: "Manage administrator profile details and security credentials.",
+};
 
 export default function AdminProfilePage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-slate-900">
+        <h1 className="text-xl font-bold text-slate-900">
           Account &amp; Security
-        </h2>
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           Manage your personal profile information and update your password.
         </p>
