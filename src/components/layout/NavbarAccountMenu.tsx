@@ -68,12 +68,15 @@ export default function NavbarAccountMenu({ user }: NavbarAccountMenuProps) {
     <div ref={menuRef} className="relative">
       <button
         type="button"
-        aria-label="Account menu"
+        aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((prev) => !prev)}
         className="flex shrink-0 items-center gap-2 rounded-lg p-1.5 transition hover:bg-slate-50"
       >
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
+        <div
+          aria-hidden="true"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700"
+        >
           {initials}
         </div>
 
@@ -85,8 +88,11 @@ export default function NavbarAccountMenu({ user }: NavbarAccountMenuProps) {
           <p className="text-xs text-slate-500">{roleLabel} Panel</p>
         </div>
 
+        <span className="sr-only sm:hidden">{user.name} account menu</span>
+
         <ChevronDown
           size={16}
+          aria-hidden="true"
           className={`hidden text-slate-400 transition-transform sm:block ${
             menuOpen ? "rotate-180" : ""
           }`}

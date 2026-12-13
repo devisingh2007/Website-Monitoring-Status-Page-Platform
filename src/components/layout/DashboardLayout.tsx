@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 import type { UserRole } from "@/models/User";
 import Navbar from "./Navbar";
@@ -93,6 +94,26 @@ export default function DashboardLayout({
         >
           {children}
         </main>
+
+        <footer className="border-t border-slate-200/80 px-5 py-4 text-xs text-slate-500 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>ArgusSiteSentinel</span>
+            <nav aria-label="Footer" className="flex items-center gap-4">
+              <Link
+                href="/privacy"
+                className="hover:text-slate-700 hover:underline"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms"
+                className="hover:text-slate-700 hover:underline"
+              >
+                Terms of Service
+              </Link>
+            </nav>
+          </div>
+        </footer>
       </div>
     </div>
   );

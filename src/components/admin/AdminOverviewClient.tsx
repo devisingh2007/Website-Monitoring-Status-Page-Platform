@@ -413,7 +413,7 @@ export default function AdminOverviewClient({
                     >
                       {account.isActive ? "Active" : "Disabled"}
                     </span>
-                    <span className="hidden text-xs text-slate-400 sm:inline">
+                    <span className="hidden text-xs text-slate-600 sm:inline">
                       {formatAdminDate(
                         account.lastLoginAt ?? account.createdAt,
                       )}

@@ -68,7 +68,7 @@ export default function DashboardPage() {
       <header>
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
+          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
             Monitoring Workspace
           </span>
         </div>

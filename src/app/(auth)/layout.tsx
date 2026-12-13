@@ -71,6 +71,19 @@ export default function AuthLayout({
         >
           {children}
         </main>
+
+        <footer className="flex items-center justify-center gap-4 text-xs text-slate-500">
+          <Link
+            href="/privacy"
+            className="hover:text-slate-700 hover:underline"
+          >
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link href="/terms" className="hover:text-slate-700 hover:underline">
+            Terms of Service
+          </Link>
+        </footer>
       </div>
     </div>
   );

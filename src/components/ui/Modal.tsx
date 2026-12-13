@@ -72,9 +72,11 @@ export default function Modal({
 
       const focusables = Array.from(
         dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
-      );
+      ).filter((el) => {
+        if (el.closest("[hidden]")) return false;
+        const style = window.getComputedStyle(el);
+        return style.display !== "none" && style.visibility !== "hidden";
+      });
 
       if (focusables.length === 0) {
         event.preventDefault();

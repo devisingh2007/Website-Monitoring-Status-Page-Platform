@@ -599,7 +599,7 @@ export default function DashboardClient({
                     <p
                       className={`mt-1 text-xs font-medium capitalize ${
                         check.status === "success"
-                          ? "text-emerald-600"
+                          ? "text-emerald-700"
                           : "text-red-600"
                       }`}
                     >
@@ -614,7 +614,7 @@ export default function DashboardClient({
       </section>
 
       {/* Footer */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5 text-xs text-slate-400">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5 text-xs text-slate-600">
         <span>ArgusSiteSentinel · Monitoring Dashboard</span>
 
         <span>

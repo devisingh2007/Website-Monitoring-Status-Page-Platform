@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Typecheck, Test, Build & E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest unit & component suite
+        run: npm run test -- --coverage
+
+      - name: Build production bundle
+        env:
+          MONGODB_URI: "mongodb://127.0.0.1:27017/argus-ci-build"
+          AUTH_SECRET: "ci-build-only-placeholder-auth-secret-32chars"
+          CRON_SECRET: "ci-build-only-placeholder-cron-secret"
+          NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3000"
+        run: npm run build
+
+      - name: Audit production dependencies (non-blocking report)
+        run: npm audit --omit=dev
+        continue-on-error: true
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Run Playwright E2E smoke tests
+        env:
+          AUTH_SECRET: "ci-e2e-placeholder-auth-secret-min-32-chars"
+          CRON_SECRET: "ci-e2e-placeholder-cron-secret-16chars"
+          ADMIN_SETUP_SECRET: "ci-e2e-admin-setup-secret"
+          NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3100"
+        run: npm run test:e2e

@@ -137,7 +137,7 @@ export default function AdminSidebar({
         {adminNavigation.map((group) => (
           <div key={group.title}>
             <p
-              className={`mb-3 px-3 text-[11px] font-semibold tracking-wider text-slate-400 ${
+              className={`mb-3 px-3 text-[11px] font-semibold tracking-wider text-slate-600 ${
                 collapsed ? "lg:hidden" : ""
               }`}
             >
