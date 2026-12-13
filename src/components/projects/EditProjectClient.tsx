@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Save } from "lucide-react";
+import { updateProjectSchema } from "@/lib/validation/projects";
 import type { Project } from "@/types/project";
 
 interface EditProjectClientProps {
@@ -36,17 +37,24 @@ export default function EditProjectClient({
       setSaving(true);
       setError("");
 
+      const parsed = updateProjectSchema.safeParse({
+        name,
+        slug,
+        description,
+        isActive,
+      });
+      if (!parsed.success) {
+        throw new Error(
+          parsed.error.issues[0]?.message || "Invalid project fields.",
+        );
+      }
+
       const response = await fetch(`/api/projects/${projectId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          name,
-          slug,
-          description,
-          isActive,
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const result = await response.json();

@@ -33,14 +33,24 @@ async function AdminMonitorsContent({
   const rawStatus = Array.isArray(resolvedParams.status)
     ? resolvedParams.status[0]
     : resolvedParams.status;
+  const rawSearch = Array.isArray(resolvedParams.search)
+    ? resolvedParams.search[0]
+    : resolvedParams.search;
+  const rawPage = Array.isArray(resolvedParams.page)
+    ? resolvedParams.page[0]
+    : resolvedParams.page;
+
+  const initialPage = Math.max(1, Number(rawPage || 1) || 1);
+  const initialSearch = rawSearch?.trim() || "";
   const initialStatus: MonitorStatusFilter =
     rawStatus && VALID_STATUSES.has(rawStatus as MonitorStatusFilter)
       ? (rawStatus as MonitorStatusFilter)
       : "all";
 
   const result = await getAdminMonitorsData({
-    page: 1,
+    page: initialPage,
     limit: 15,
+    search: initialSearch || undefined,
     status: initialStatus,
   });
 
@@ -54,10 +64,12 @@ async function AdminMonitorsContent({
 
   return (
     <AdminMonitorsClient
-      key={initialStatus}
+      key={`${initialStatus}-${initialPage}`}
       initialMonitors={result.data}
       initialTotal={result.pagination.total}
       initialTotalPages={result.pagination.totalPages}
+      initialPage={result.pagination.page}
+      initialSearch={initialSearch}
       initialStatus={initialStatus}
     />
   );

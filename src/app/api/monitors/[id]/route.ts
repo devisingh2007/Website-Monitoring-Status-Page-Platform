@@ -13,6 +13,7 @@ import { canAccessProjectById } from "@/lib/auth/scoping";
 import { validateMonitorTarget } from "@/lib/monitoring/validateUrl";
 import { getMonitorDetails } from "@/lib/queries/monitors";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { updateMonitorSchema } from "@/lib/validation/monitors";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 
 type RouteContext = {
@@ -128,211 +129,57 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
       );
     }
 
-    const data = body as Record<string, unknown>;
-
-    const allowedFields = ["name","url","type","interval","timeout","expectedStatusCodes","enabled"];
-
-    const providedFields = Object.keys(data);
-
-    if (
-      providedFields.length === 0 ||
-      providedFields.some(
-        (field) => !allowedFields.includes(field)
-      )
-    ) {
+    const parsed = updateMonitorSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
         {
           success: false,
-          message: "No valid editable fields provided.",
+          message:
+            parsed.error.issues[0]?.message ||
+            "No valid editable fields provided.",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    
+    const data = parsed.data;
+
     if (data.name !== undefined) {
-      if (typeof data.name !== "string") {
-        return NextResponse.json(
-          { success: false, message: "Monitor name must be text." },
-          { status: 400 }
-        );
-      }
-
-      const name = data.name.trim();
-
-      if (name.length < 2 || name.length > 100) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Monitor name must be between 2 and 100 characters.",
-          },
-          { status: 400 }
-        );
-      }
-
-      monitor.name = name;
+      monitor.name = data.name;
     }
 
-    
     if (data.url !== undefined) {
-      if (
-        typeof data.url !== "string" ||
-        data.url.trim().length === 0 ||
-        data.url.trim().length > 2048
-      ) {
-        return NextResponse.json(
-          { success: false, message: "Invalid URL." },
-          { status: 400 }
-        );
-      }
-
-      let parsedUrl: URL;
-
-      try {
-        parsedUrl = new URL(data.url.trim());
-      } catch {
-        return NextResponse.json(
-          { success: false, message: "Please provide a valid URL." },
-          { status: 400 }
-        );
-      }
-
-      if (
-        (parsedUrl.protocol !== "http:" &&
-          parsedUrl.protocol !== "https:") ||
-        !parsedUrl.hostname ||
-        parsedUrl.username ||
-        parsedUrl.password
-      ) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Only valid HTTP and HTTPS URLs are supported.",
-          },
-          { status: 400 }
-        );
-      }
-
-      const targetValidation = await validateMonitorTarget(parsedUrl.toString());
+      const targetValidation = await validateMonitorTarget(data.url);
       if (!targetValidation.valid) {
         return NextResponse.json(
           {
             success: false,
             message: targetValidation.message,
           },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
-      monitor.url = targetValidation.normalizedUrl || parsedUrl.toString();
+      monitor.url = targetValidation.normalizedUrl || data.url;
     }
 
     if (data.type !== undefined) {
-      if (
-        data.type !== "website" &&
-        data.type !== "api"
-      ) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Monitor type must be website or api.",
-          },
-          { status: 400 }
-        );
-      }
-
       monitor.type = data.type;
     }
 
     if (data.interval !== undefined) {
-      const allowedIntervals = [
-        300, 600, 900, 1200, 1500, 1800,
-      ];
-
-      if (
-        typeof data.interval !== "number" ||
-        !Number.isInteger(data.interval) ||
-        !allowedIntervals.includes(data.interval)
-      ) {
-        return NextResponse.json(
-          { success: false, message: "Invalid monitor interval." },
-          { status: 400 }
-        );
-      }
-
       monitor.interval = data.interval;
     }
 
     if (data.timeout !== undefined) {
-      if (
-        typeof data.timeout !== "number" ||
-        !Number.isInteger(data.timeout) ||
-        data.timeout < 1000 ||
-        data.timeout > 30000
-      ) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Timeout must be between 1000 and 30000 milliseconds.",
-          },
-          { status: 400 }
-        );
-      }
-
       monitor.timeout = data.timeout;
     }
 
     if (data.expectedStatusCodes !== undefined) {
-      const codes = data.expectedStatusCodes;
-
-      if (
-        !Array.isArray(codes) ||
-        codes.length === 0 ||
-        codes.length > 20 ||
-        codes.some(
-          (code: unknown) =>
-            typeof code !== "number" ||
-            !Number.isInteger(code) ||
-            code < 200 ||
-            code > 599
-        )
-      ) {
-        return NextResponse.json(
-          {
-            success: false,
-            message:
-              "Expected status codes must be integers between 200 and 599.",
-          },
-          { status: 400 }
-        );
-      }
-
-      const validCodes = codes as number[];
-
-      if (new Set(validCodes).size !== validCodes.length) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Duplicate expected status codes are not allowed.",
-          },
-          { status: 400 }
-        );
-      }
-
-      monitor.expectedStatusCodes = validCodes;
+      monitor.expectedStatusCodes = data.expectedStatusCodes;
     }
 
     if (data.enabled !== undefined) {
-      if (typeof data.enabled !== "boolean") {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Enabled must be true or false.",
-          },
-          { status: 400 }
-        );
-      }
-
       if (data.enabled !== monitor.enabled) {
         monitor.enabled = data.enabled;
 

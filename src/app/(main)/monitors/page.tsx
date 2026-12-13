@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
-import Link from "next/link";
 import { Loader2, Plus } from "lucide-react";
 import MonitorsListClient from "@/components/monitors/MonitorsListClient";
+import LinkButton from "@/components/ui/LinkButton";
 
 export const metadata: Metadata = {
   title: "Monitors",
@@ -81,13 +81,10 @@ export default function MonitorsPage({
           </p>
         </div>
 
-        <Link
-          href="/monitors/new"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
-        >
-          <Plus size={17} />
+        <LinkButton href="/monitors/new">
+          <Plus size={17} aria-hidden="true" />
           Create Monitor
-        </Link>
+        </LinkButton>
       </header>
 
       <Suspense

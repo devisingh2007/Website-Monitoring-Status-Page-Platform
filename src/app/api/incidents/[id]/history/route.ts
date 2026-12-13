@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { z } from "zod";
 import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { addIncidentUpdateSchema } from "@/lib/validation/incidents";
 import Incident from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
@@ -14,18 +14,6 @@ import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
-
-const addUpdateSchema = z.object({
-  message: z
-    .string()
-    .trim()
-    .min(3, "Update message must be at least 3 characters")
-    .max(1000, "Update message cannot exceed 1000 characters"),
-  status: z
-    .enum(["investigating", "identified", "monitoring", "resolved"])
-    .nullable()
-    .optional(),
-});
 
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
@@ -136,7 +124,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       );
     }
 
-    const parsed = addUpdateSchema.safeParse(rawBody);
+    const parsed = addIncidentUpdateSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
         {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
-import Link from "next/link";
 import { Plus, RefreshCw, ShieldAlert } from "lucide-react";
+import LinkButton from "@/components/ui/LinkButton";
 
 export const metadata: Metadata = {
   title: "Incidents",
@@ -11,9 +11,40 @@ import IncidentsClient from "@/components/incidents/IncidentsClient";
 import { requirePageUser } from "@/lib/auth/guards";
 import { getIncidentsList } from "@/lib/queries/incidents";
 
-async function IncidentsContent() {
-  const user = await requirePageUser("client");
-  const result = await getIncidentsList(user, { page: 1, limit: 10 });
+type IncidentsSearchParams = Promise<{
+  page?: string | string[];
+  status?: string | string[];
+  severity?: string | string[];
+}>;
+
+function firstParam(value?: string | string[]): string | undefined {
+  return typeof value === "string"
+    ? value
+    : Array.isArray(value)
+      ? value[0]
+      : undefined;
+}
+
+async function IncidentsContent({
+  searchParams,
+}: {
+  searchParams: IncidentsSearchParams;
+}) {
+  const [user, resolvedSearchParams] = await Promise.all([
+    requirePageUser("client"),
+    searchParams,
+  ]);
+
+  const page = Math.max(1, Number(firstParam(resolvedSearchParams.page) || 1) || 1);
+  const status = firstParam(resolvedSearchParams.status) || "";
+  const severity = firstParam(resolvedSearchParams.severity) || "";
+
+  const result = await getIncidentsList(user, {
+    page,
+    limit: 10,
+    status: status || null,
+    severity: severity || null,
+  });
 
   return (
     <ViewTransition>
@@ -24,6 +55,8 @@ async function IncidentsContent() {
             ? result.pagination
             : { total: 0, page: 1, limit: 10, totalPages: 0 }
         }
+        initialStatus={status}
+        initialSeverity={severity}
         initialReferenceMs={result.generatedAt}
         hideHeader
       />
@@ -31,7 +64,11 @@ async function IncidentsContent() {
   );
 }
 
-export default function IncidentsPage() {
+export default function IncidentsPage({
+  searchParams,
+}: {
+  searchParams: IncidentsSearchParams;
+}) {
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -48,13 +85,10 @@ export default function IncidentsPage() {
           </p>
         </div>
 
-        <Link
-          href="/incidents/new"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
+        <LinkButton href="/incidents/new">
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Create Incident
-        </Link>
+        </LinkButton>
       </header>
 
       <Suspense
@@ -64,7 +98,7 @@ export default function IncidentsPage() {
           </div>
         }
       >
-        <IncidentsContent />
+        <IncidentsContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

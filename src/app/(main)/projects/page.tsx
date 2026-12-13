@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
-import Link from "next/link";
 import { Loader2, Plus } from "lucide-react";
+import LinkButton from "@/components/ui/LinkButton";
 
 export const metadata: Metadata = {
   title: "Projects",
@@ -72,13 +72,10 @@ export default function ProjectsPage({
           </p>
         </div>
 
-        <Link
-          href="/projects/new"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
-        >
-          <Plus size={18} />
+        <LinkButton href="/projects/new" className="px-5 py-3">
+          <Plus size={18} aria-hidden="true" />
           Create Project
-        </Link>
+        </LinkButton>
       </header>
 
       <Suspense

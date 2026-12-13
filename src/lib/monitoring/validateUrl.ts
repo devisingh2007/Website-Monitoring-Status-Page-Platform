@@ -2,17 +2,12 @@
 import "server-only";
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
-/**
-//! lookup use to find ip Address using DNS example 
-//? const result = await lookup("google.com");
-//? console.log(result);
-* TODO output 
-//! {
-//!  address: "142.250.183.14",
-//!  family: 4
-//!}
+import { DNS_LOOKUP_TIMEOUT_MS, MAX_URL_LENGTH } from "@/lib/constants";
 
-*/
+/**
+ * Validates that a target HTTP(S) URL is well-formed and resolves exclusively
+ * to public unicast IP addresses to mitigate SSRF attacks.
+ */
 export interface ValidatedTarget {
   valid: boolean;
   message: string;
@@ -27,15 +22,13 @@ function isPublicUnicastIp(
   try {
     let parsed = ipaddr.parse(rawIp);
 
-    // Handle IPv4-mapped IPv6 addresses
+    // Normalize IPv4-mapped IPv6 addresses before unicast range verification
     if (
       parsed.kind() === "ipv6" &&
       (parsed as ipaddr.IPv6).isIPv4MappedAddress()
     ) {
       parsed = (parsed as ipaddr.IPv6).toIPv4Address();
     }
-  //! ipaddr.parse use to create a ip Object to apply all ipaddr.js methods on it
-    //! range() to find which type of this ip address 
     if (parsed.range() !== "unicast") {
       return { safe: false };
     }
@@ -48,8 +41,6 @@ function isPublicUnicastIp(
     return { safe: false };
   }
 }
-
-const DNS_LOOKUP_TIMEOUT_MS = 3000;
 
 async function lookupWithTimeout(hostname: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,7 +66,7 @@ export async function validateMonitorTarget(
   try {
     const trimmed = input.trim();
 
-    if (!trimmed || trimmed.length > 2048) {
+    if (!trimmed || trimmed.length > MAX_URL_LENGTH) {
       return {
         valid: false,
         message: "Invalid or overly long URL",
@@ -126,8 +117,6 @@ export async function validateMonitorTarget(
       };
     }
 
-   //! ipaddr.isValid check ip address and return boolean value
- //! all:true because lookop return a object with ip address like 
     const addresses = ipaddr.isValid(hostname)
       ? [hostname]
       : (

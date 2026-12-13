@@ -3,23 +3,8 @@
 import Link from "next/link";
 import { ExternalLink, X } from "lucide-react";
 import Modal from "@/components/ui/Modal";
+import { formatDateTimeSeconds } from "@/lib/format";
 import type { HistoryCheckEntry } from "@/lib/queries/history";
-
-const MODAL_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
-function formatModalDate(date: string) {
-  const parsed = new Date(date);
-  return Number.isNaN(parsed.getTime())
-    ? date
-    : MODAL_DATE_FORMATTER.format(parsed);
-}
 
 interface CheckDetailsModalProps {
   selectedCheck: HistoryCheckEntry;
@@ -99,7 +84,7 @@ export default function CheckDetailsModal({
             <div className="rounded-xl bg-slate-50 p-3.5">
               <p className="text-xs font-medium text-slate-500">Checked At</p>
               <p className="mt-1 font-semibold text-slate-900">
-                {formatModalDate(selectedCheck.checkedAt)}
+                {formatDateTimeSeconds(selectedCheck.checkedAt)}
               </p>
             </div>
           </div>
@@ -138,7 +123,7 @@ export default function CheckDetailsModal({
             <Link
               href={`/monitors/${selectedCheck.monitorId._id}`}
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold !text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
             >
               Open Monitor
               <ExternalLink size={14} />

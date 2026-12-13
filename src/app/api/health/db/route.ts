@@ -1,8 +1,8 @@
 import { connection } from "next/server";
+import { HEALTH_CACHE_TTL_MS } from "@/lib/constants";
 import connectDB from "@/lib/db";
 import { consumeRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 
-const HEALTH_CACHE_TTL_MS = 5_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 30;
 const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };

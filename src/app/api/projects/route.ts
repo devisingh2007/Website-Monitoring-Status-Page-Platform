@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth/route-helpers";
 import { getProjectsList } from "@/lib/queries/projects";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { createProjectSchema } from "@/lib/validation/projects";
 import Project from "@/models/Project";
 
 export async function GET(request: Request) {
@@ -81,37 +82,21 @@ export async function POST(request: Request) {
       return bodyResult.response;
     }
 
-    if (
-      !bodyResult.data ||
-      typeof bodyResult.data !== "object" ||
-      Array.isArray(bodyResult.data)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid request body" },
-        { status: 400 },
-      );
-    }
-
-    const { name, description, slug } = bodyResult.data as Record<
-      string,
-      unknown
-    >;
-
-    const trimmedName = typeof name === "string" ? name.trim() : "";
-    const normalizedSlug =
-      typeof slug === "string" ? slug.trim().toLowerCase() : "";
-    const trimmedDescription =
-      typeof description === "string" ? description.trim() : "";
-
-    if (!trimmedName || !normalizedSlug) {
+    const parsed = createProjectSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
       return NextResponse.json(
         {
           success: false,
-          message: "Project name and slug are required",
+          message:
+            parsed.error.issues[0]?.message ||
+            "Project name and slug are required",
         },
         { status: 400 },
       );
     }
+
+    const { name: trimmedName, slug: normalizedSlug, description: trimmedDescription } =
+      parsed.data;
 
     await connectDB();
 

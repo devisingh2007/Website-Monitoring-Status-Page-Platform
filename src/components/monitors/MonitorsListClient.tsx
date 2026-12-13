@@ -14,6 +14,10 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { formatDateTime } from "@/lib/format";
+import ErrorBanner from "@/components/ui/ErrorBanner";
+import LinkButton from "@/components/ui/LinkButton";
+import PaginationBar from "@/components/ui/PaginationBar";
 import type {
   MonitorsListPagination,
   SerializedMonitorItem,
@@ -32,14 +36,6 @@ interface MonitorsApiResponse {
   pagination?: MonitorsListPagination;
   data: SerializedMonitorItem[];
 }
-
-const MONITOR_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function getProjectName(projectId: SerializedMonitorProject | string) {
   return typeof projectId === "object"
@@ -119,6 +115,18 @@ export default function MonitorsListClient({
       if (nextSearch.trim()) params.set("search", nextSearch.trim());
       if (nextStatus !== "all") params.set("status", nextStatus);
       if (nextType !== "all") params.set("type", nextType);
+
+      const urlParams = new URLSearchParams();
+      if (targetPage > 1) urlParams.set("page", String(targetPage));
+      if (nextSearch.trim()) urlParams.set("search", nextSearch.trim());
+      if (nextStatus !== "all") urlParams.set("status", nextStatus);
+      if (nextType !== "all") urlParams.set("type", nextType);
+      if (typeof window !== "undefined") {
+        const nextUrl = urlParams.toString()
+          ? `/monitors?${urlParams.toString()}`
+          : "/monitors";
+        window.history.replaceState(null, "", nextUrl);
+      }
 
       const response = await fetch(`/api/monitors?${params.toString()}`, {
         cache: "no-store",
@@ -249,13 +257,10 @@ export default function MonitorsListClient({
               Refresh
             </button>
 
-            <Link
-              href="/monitors/new"
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
-            >
-              <Plus size={17} />
+            <LinkButton href="/monitors/new">
+              <Plus size={17} aria-hidden="true" />
               Create Monitor
-            </Link>
+            </LinkButton>
           </div>
         </div>
       ) : (
@@ -328,7 +333,11 @@ export default function MonitorsListClient({
           <select
             aria-label="Filter monitors by status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            onChange={(e) => {
+              const nextStatus = e.target.value as StatusFilter;
+              setStatusFilter(nextStatus);
+              void fetchMonitorsPage(1, search, nextStatus, typeFilter);
+            }}
             className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-500"
           >
             <option value="all">All statuses</option>
@@ -340,7 +349,11 @@ export default function MonitorsListClient({
           <select
             aria-label="Filter monitors by type"
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
+            onChange={(e) => {
+              const nextType = e.target.value as TypeFilter;
+              setTypeFilter(nextType);
+              void fetchMonitorsPage(1, search, statusFilter, nextType);
+            }}
             className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-500"
           >
             <option value="all">All types</option>
@@ -352,17 +365,11 @@ export default function MonitorsListClient({
 
       {/* Error */}
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <span>{error}</span>
-
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            className="font-semibold underline"
-          >
-            Retry
-          </button>
-        </div>
+        <ErrorBanner
+          message={error}
+          onRetry={() => void handleRefresh()}
+          retryLabel="Retry"
+        />
       )}
 
       {/* Monitor Table */}
@@ -396,13 +403,10 @@ export default function MonitorsListClient({
             </p>
 
             {monitors.length === 0 && (
-              <Link
-                href="/monitors/new"
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
-              >
-                <Plus size={16} />
+              <LinkButton href="/monitors/new" className="mt-5">
+                <Plus size={16} aria-hidden="true" />
                 Create Monitor
-              </Link>
+              </LinkButton>
             )}
           </div>
         ) : (
@@ -489,9 +493,7 @@ export default function MonitorsListClient({
 
                     <td className="px-5 py-4 text-slate-500">
                       {monitor.lastCheckedAt
-                        ? MONITOR_DATE_FORMATTER.format(
-                            new Date(monitor.lastCheckedAt),
-                          )
+                        ? formatDateTime(monitor.lastCheckedAt)
                         : "Not checked yet"}
                     </td>
                   </tr>
@@ -502,31 +504,15 @@ export default function MonitorsListClient({
         )}
       </section>
 
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600 shadow-sm">
-          <span>
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void fetchMonitorsPage(pagination.page - 1)}
-              disabled={refreshing || !pagination.hasPrevPage}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              onClick={() => void fetchMonitorsPage(pagination.page + 1)}
-              disabled={refreshing || !pagination.hasNextPage}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        hasPrevPage={pagination.hasPrevPage}
+        hasNextPage={pagination.hasNextPage}
+        disabled={refreshing}
+        onPageChange={(nextPage) => void fetchMonitorsPage(nextPage)}
+      />
     </div>
   );
 }

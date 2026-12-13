@@ -308,7 +308,7 @@ export default function MonitorDetailsClient({
           type="button"
           onClick={() => void fetchMonitorDetails()}
           disabled={refreshing}
-          className="mt-5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold !text-white hover:bg-blue-700 disabled:opacity-50"
+          className="mt-5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {refreshing ? "Loading..." : "Try Again"}
         </button>
@@ -396,7 +396,7 @@ export default function MonitorDetailsClient({
                   ? "Run an immediate health check"
                   : "Resume monitoring to run a manual check"
               }
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {checking ? (
                 <Loader2
@@ -448,7 +448,7 @@ export default function MonitorDetailsClient({
 
             <Link
               href={`/monitors/${activeMonitor._id}/edit`}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
             >
               <Pencil size={16} aria-hidden="true" />
               Edit Monitor

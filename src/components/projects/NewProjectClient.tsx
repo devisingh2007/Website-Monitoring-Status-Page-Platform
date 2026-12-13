@@ -8,14 +8,7 @@ import {
   createProjectAction,
   type CreateProjectActionState,
 } from "@/app/(main)/projects/actions";
-
-function generateSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+import { normalizeProjectSlug } from "@/lib/validation/projects";
 
 function CreateProjectSubmitButton() {
   const { pending } = useFormStatus();
@@ -63,7 +56,7 @@ export default function NewProjectClient() {
     setName(value);
 
     if (!slugEdited) {
-      setSlug(generateSlug(value));
+      setSlug(normalizeProjectSlug(value));
     }
   }
 
@@ -115,7 +108,7 @@ export default function NewProjectClient() {
           value={slug}
           onChange={(e) => {
             setSlugEdited(true);
-            setSlug(generateSlug(e.target.value));
+            setSlug(normalizeProjectSlug(e.target.value));
           }}
           placeholder="my-website-monitoring"
           required

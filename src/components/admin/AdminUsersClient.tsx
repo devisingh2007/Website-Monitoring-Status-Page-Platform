@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import AdminSearchBar from "@/components/admin/AdminSearchBar";
+import { formatDate } from "@/lib/format";
 import type { AdminUserRow } from "@/lib/queries/admin";
 
 const CreateUserModal = dynamic(
@@ -30,12 +31,6 @@ const DeleteUserModal = dynamic(
 type UserRoleFilter = "all" | "admin" | "client";
 type UserStatusFilter = "all" | "active" | "disabled";
 
-const USER_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-
 function formatUserDate(value: string | null): string {
   if (!value) {
     return "Never";
@@ -46,7 +41,7 @@ function formatUserDate(value: string | null): string {
     return "Unknown";
   }
 
-  return USER_DATE_FORMATTER.format(parsed);
+  return formatDate(parsed);
 }
 
 interface AdminUsersClientProps {
@@ -54,6 +49,10 @@ interface AdminUsersClientProps {
   initialUsers: AdminUserRow[];
   initialTotal: number;
   initialTotalPages: number;
+  initialPage?: number;
+  initialSearch?: string;
+  initialRole?: UserRoleFilter;
+  initialStatus?: UserStatusFilter;
   hideHeader?: boolean;
 }
 
@@ -65,15 +64,20 @@ export default function AdminUsersClient({
   initialUsers,
   initialTotal,
   initialTotalPages,
+  initialPage = 1,
+  initialSearch = "",
+  initialRole = "all",
+  initialStatus = "all",
   hideHeader = false,
 }: AdminUsersClientProps) {
   const [users, setUsers] = useState<AdminUserRow[]>(initialUsers);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(Math.max(1, initialTotalPages));
-  const [page, setPage] = useState(1);
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<UserRoleFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("all");
+  const [page, setPage] = useState(initialPage);
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch);
+  const [roleFilter, setRoleFilter] = useState<UserRoleFilter>(initialRole);
+  const [statusFilter, setStatusFilter] =
+    useState<UserStatusFilter>(initialStatus);
   const [loading, setLoading] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -102,6 +106,21 @@ export default function AdminUsersClient({
     }
     if (statusFilter !== "all") {
       params.set("status", statusFilter);
+    }
+
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams();
+      if (page > 1) urlParams.set("page", String(page));
+      if (appliedSearch) urlParams.set("search", appliedSearch);
+      if (roleFilter !== "all") urlParams.set("role", roleFilter);
+      if (statusFilter !== "all") urlParams.set("status", statusFilter);
+      window.history.replaceState(
+        null,
+        "",
+        urlParams.toString()
+          ? `/admin/users?${urlParams.toString()}`
+          : "/admin/users",
+      );
     }
 
     fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store" })

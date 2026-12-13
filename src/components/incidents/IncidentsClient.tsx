@@ -14,17 +14,14 @@ import {
   RefreshCw,
   ShieldAlert,
 } from "lucide-react";
+import { formatDateTime } from "@/lib/format";
+import LinkButton from "@/components/ui/LinkButton";
 import type {
   Incident,
   IncidentSeverity,
   IncidentStatus,
   Pagination,
 } from "@/types/incident";
-
-const INCIDENT_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 const statusStyles: Record<IncidentStatus, string> = {
   investigating: "bg-red-50 text-red-700 border-red-200",
@@ -40,10 +37,7 @@ const severityStyles: Record<IncidentSeverity, string> = {
 };
 
 function formatDate(date: string) {
-  const parsed = new Date(date);
-  return Number.isNaN(parsed.getTime())
-    ? date
-    : INCIDENT_DATE_FORMATTER.format(parsed);
+  return formatDateTime(date);
 }
 
 function formatDuration(
@@ -75,6 +69,8 @@ function formatDuration(
 interface IncidentsClientProps {
   initialIncidents: Incident[];
   initialPagination: Pagination;
+  initialStatus?: string;
+  initialSeverity?: string;
   initialReferenceMs: number;
   hideHeader?: boolean;
 }
@@ -82,6 +78,8 @@ interface IncidentsClientProps {
 export default function IncidentsClient({
   initialIncidents,
   initialPagination,
+  initialStatus = "",
+  initialSeverity = "",
   initialReferenceMs,
   hideHeader = false,
 }: IncidentsClientProps) {
@@ -89,8 +87,8 @@ export default function IncidentsClient({
   const [page, setPage] = useState(initialPagination.page || 1);
   const [pagination, setPagination] = useState<Pagination>(initialPagination);
 
-  const [statusFilter, setStatusFilter] = useState("");
-  const [severityFilter, setSeverityFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [severityFilter, setSeverityFilter] = useState(initialSeverity);
   const [requestKey, setRequestKey] = useState(0);
 
   const [loading, setLoading] = useState(false);
@@ -114,6 +112,20 @@ export default function IncidentsClient({
 
     if (statusFilter) params.set("status", statusFilter);
     if (severityFilter) params.set("severity", severityFilter);
+
+    const urlParams = new URLSearchParams();
+    if (page > 1) urlParams.set("page", String(page));
+    if (statusFilter) urlParams.set("status", statusFilter);
+    if (severityFilter) urlParams.set("severity", severityFilter);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        urlParams.toString()
+          ? `/incidents?${urlParams.toString()}`
+          : "/incidents",
+      );
+    }
 
     async function loadIncidents() {
       try {
@@ -221,13 +233,10 @@ export default function IncidentsClient({
               Refresh
             </button>
 
-            <Link
-              href="/incidents/new"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
-            >
-              <Plus className="h-4 w-4" />
+            <LinkButton href="/incidents/new">
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Create Incident
-            </Link>
+            </LinkButton>
           </div>
         </div>
       ) : (

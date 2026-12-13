@@ -1,9 +1,9 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
-import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
 import { getMonitorCheckResults } from "@/lib/queries/check-results";
+import { createCheckResultSchema } from "@/lib/validation/check-results";
 import CheckResult from "@/models/CheckResult";
 import Monitor from "@/models/Monitor";
 import { verifyCronHeaderSecret } from "@/lib/monitoring/cron-auth";
@@ -61,16 +61,9 @@ export async function POST(request: Request) {
       );
     }
 
-    let body: Record<string, unknown>;
+    let rawBody: unknown;
     try {
-      const raw = await request.json();
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-        return NextResponse.json(
-          { success: false, message: "Invalid request body" },
-          { status: 400 },
-        );
-      }
-      body = raw as Record<string, unknown>;
+      rawBody = await request.json();
     } catch {
       return NextResponse.json(
         { success: false, message: "Invalid JSON body" },
@@ -78,69 +71,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const { monitorId, status, statusCode, responseTime, errorMessage } = body;
-
-    if (!monitorId || !status) {
+    const parsed = createCheckResultSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: "monitorId and status are required" },
+        {
+          success: false,
+          message:
+            parsed.error.issues[0]?.message || "Invalid check result payload",
+        },
         { status: 400 },
       );
     }
 
-    if (
-      typeof monitorId !== "string" ||
-      !mongoose.Types.ObjectId.isValid(monitorId)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid monitor ID" },
-        { status: 400 },
-      );
-    }
-
-    if (status !== "success" && status !== "failure") {
-      return NextResponse.json(
-        { success: false, message: "Invalid check status" },
-        { status: 400 },
-      );
-    }
-
-    if (
-      statusCode !== undefined &&
-      statusCode !== null &&
-      (typeof statusCode !== "number" ||
-        !Number.isInteger(statusCode) ||
-        statusCode < 100 ||
-        statusCode > 599)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid HTTP status code" },
-        { status: 400 },
-      );
-    }
-
-    if (
-      responseTime !== undefined &&
-      responseTime !== null &&
-      (typeof responseTime !== "number" ||
-        !Number.isFinite(responseTime) ||
-        responseTime < 0)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid response time" },
-        { status: 400 },
-      );
-    }
-
-    if (
-      errorMessage !== undefined &&
-      errorMessage !== null &&
-      typeof errorMessage !== "string"
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid error message" },
-        { status: 400 },
-      );
-    }
+    const { monitorId, status, statusCode, responseTime, errorMessage } =
+      parsed.data;
 
     await connectDB();
 

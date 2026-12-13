@@ -10,9 +10,43 @@ export const metadata: Metadata = {
 import { requirePageUser } from "@/lib/auth/guards";
 import { getAdminUsersData } from "@/lib/queries/admin";
 
-async function AdminUsersContent() {
-  const user = await requirePageUser("admin");
-  const result = await getAdminUsersData({ page: 1, limit: 15 });
+interface AdminUsersPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+async function AdminUsersContent({ searchParams }: AdminUsersPageProps) {
+  const [user, resolvedParams] = await Promise.all([
+    requirePageUser("admin"),
+    searchParams,
+  ]);
+
+  const rawPage = Array.isArray(resolvedParams.page)
+    ? resolvedParams.page[0]
+    : resolvedParams.page;
+  const rawSearch = Array.isArray(resolvedParams.search)
+    ? resolvedParams.search[0]
+    : resolvedParams.search;
+  const rawRole = Array.isArray(resolvedParams.role)
+    ? resolvedParams.role[0]
+    : resolvedParams.role;
+  const rawStatus = Array.isArray(resolvedParams.status)
+    ? resolvedParams.status[0]
+    : resolvedParams.status;
+
+  const initialPage = Math.max(1, Number(rawPage || 1) || 1);
+  const initialSearch = rawSearch?.trim() || "";
+  const initialRole: "all" | "admin" | "client" =
+    rawRole === "admin" || rawRole === "client" ? rawRole : "all";
+  const initialStatus: "all" | "active" | "disabled" =
+    rawStatus === "active" || rawStatus === "disabled" ? rawStatus : "all";
+
+  const result = await getAdminUsersData({
+    page: initialPage,
+    limit: 15,
+    search: initialSearch || undefined,
+    role: initialRole,
+    status: initialStatus,
+  });
 
   if (!result.ok) {
     return (
@@ -29,13 +63,17 @@ async function AdminUsersContent() {
         initialUsers={result.data}
         initialTotal={result.pagination.total}
         initialTotalPages={result.pagination.totalPages}
+        initialPage={result.pagination.page}
+        initialSearch={initialSearch}
+        initialRole={initialRole}
+        initialStatus={initialStatus}
         hideHeader
       />
     </ViewTransition>
   );
 }
 
-export default function AdminUsersPage() {
+export default function AdminUsersPage({ searchParams }: AdminUsersPageProps) {
   return (
     <div className="space-y-6">
       <header>
@@ -56,7 +94,7 @@ export default function AdminUsersPage() {
           </div>
         }
       >
-        <AdminUsersContent />
+        <AdminUsersContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

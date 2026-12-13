@@ -11,16 +11,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import AdminSearchBar from "@/components/admin/AdminSearchBar";
+import { formatDateTime } from "@/lib/format";
 import type { AdminMonitorRow } from "@/lib/queries/admin";
 
 type MonitorStatusFilter = "all" | "operational" | "down" | "paused";
-
-const MONITOR_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function formatCheckedAt(value: string | null): string {
   if (!value) {
@@ -32,7 +26,7 @@ function formatCheckedAt(value: string | null): string {
     return "Unknown";
   }
 
-  return MONITOR_TIME_FORMATTER.format(parsed);
+  return formatDateTime(parsed);
 }
 
 function statusBadgeClass(status: AdminMonitorRow["status"]): string {
@@ -51,6 +45,8 @@ interface AdminMonitorsClientProps {
   initialMonitors: AdminMonitorRow[];
   initialTotal: number;
   initialTotalPages: number;
+  initialPage?: number;
+  initialSearch?: string;
   initialStatus?: MonitorStatusFilter;
 }
 
@@ -61,13 +57,15 @@ export default function AdminMonitorsClient({
   initialMonitors,
   initialTotal,
   initialTotalPages,
+  initialPage = 1,
+  initialSearch = "",
   initialStatus = "all",
 }: AdminMonitorsClientProps) {
   const [monitors, setMonitors] = useState<AdminMonitorRow[]>(initialMonitors);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(Math.max(1, initialTotalPages));
-  const [page, setPage] = useState(1);
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(initialPage);
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] =
     useState<MonitorStatusFilter>(initialStatus);
   const [loading, setLoading] = useState(false);
@@ -92,6 +90,20 @@ export default function AdminMonitorsClient({
     }
     if (statusFilter !== "all") {
       params.set("status", statusFilter);
+    }
+
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams();
+      if (page > 1) urlParams.set("page", String(page));
+      if (appliedSearch) urlParams.set("search", appliedSearch);
+      if (statusFilter !== "all") urlParams.set("status", statusFilter);
+      window.history.replaceState(
+        null,
+        "",
+        urlParams.toString()
+          ? `/admin/monitors?${urlParams.toString()}`
+          : "/admin/monitors",
+      );
     }
 
     fetch(`/api/admin/monitors?${params.toString()}`, { cache: "no-store" })

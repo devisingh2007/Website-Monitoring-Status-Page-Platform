@@ -26,6 +26,20 @@ async function AdminProjectsContent({
   const rawOwner = Array.isArray(resolvedParams.owner)
     ? resolvedParams.owner[0]
     : resolvedParams.owner;
+  const rawSearch = Array.isArray(resolvedParams.search)
+    ? resolvedParams.search[0]
+    : resolvedParams.search;
+  const rawStatus = Array.isArray(resolvedParams.status)
+    ? resolvedParams.status[0]
+    : resolvedParams.status;
+  const rawPage = Array.isArray(resolvedParams.page)
+    ? resolvedParams.page[0]
+    : resolvedParams.page;
+
+  const initialPage = Math.max(1, Number(rawPage || 1) || 1);
+  const initialSearch = rawSearch?.trim() || "";
+  const initialStatus: "all" | "active" | "inactive" =
+    rawStatus === "active" || rawStatus === "inactive" ? rawStatus : "all";
   const initialOwner =
     rawOwner === "unassigned" ||
     (rawOwner && mongoose.Types.ObjectId.isValid(rawOwner))
@@ -33,9 +47,11 @@ async function AdminProjectsContent({
       : "all";
 
   const result = await getAdminProjectsData({
-    page: 1,
+    page: initialPage,
     limit: 15,
+    search: initialSearch || undefined,
     owner: initialOwner,
+    status: initialStatus,
     includeOwners: true,
   });
 
@@ -49,12 +65,15 @@ async function AdminProjectsContent({
 
   return (
     <AdminProjectsClient
-      key={initialOwner}
+      key={`${initialOwner}-${initialPage}`}
       initialProjects={result.data}
       initialOwners={result.owners ?? []}
       initialTotal={result.pagination.total}
       initialTotalPages={result.pagination.totalPages}
+      initialPage={result.pagination.page}
+      initialSearch={initialSearch}
       initialOwner={initialOwner}
+      initialStatus={initialStatus}
     />
   );
 }

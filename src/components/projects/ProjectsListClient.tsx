@@ -9,17 +9,15 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { formatDate } from "@/lib/format";
+import PaginationBar from "@/components/ui/PaginationBar";
+import ErrorBanner from "@/components/ui/ErrorBanner";
+import LinkButton from "@/components/ui/LinkButton";
 import type {
   Project,
   ProjectsApiResponse,
   ProjectsPagination,
 } from "@/types/project";
-
-const PROJECT_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
 
 interface ProjectsListClientProps {
   initialProjects: Project[];
@@ -134,13 +132,10 @@ export default function ProjectsListClient({
               Refresh
             </button>
 
-            <Link
-              href="/projects/new"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-blue-700"
-            >
+            <LinkButton href="/projects/new" className="px-5 py-3">
               <Plus size={18} aria-hidden="true" />
               Create Project
-            </Link>
+            </LinkButton>
           </div>
         </div>
       ) : (
@@ -197,18 +192,11 @@ export default function ProjectsListClient({
 
       {/* Error State */}
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-          <p className="text-sm text-red-700">{error}</p>
-
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-red-700 hover:text-red-900"
-          >
-            <RefreshCw size={15} />
-            Retry
-          </button>
-        </div>
+        <ErrorBanner
+          message={error}
+          onRetry={() => void handleRefresh()}
+          retryLabel="Retry"
+        />
       )}
 
       {/* Empty State or Grid */}
@@ -229,13 +217,10 @@ export default function ProjectsListClient({
           </p>
 
           {!search && (
-            <Link
-              href="/projects/new"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700"
-            >
-              <Plus size={17} />
+            <LinkButton href="/projects/new" className="mt-5">
+              <Plus size={17} aria-hidden="true" />
               Create your first project
-            </Link>
+            </LinkButton>
           )}
         </div>
       ) : (
@@ -282,8 +267,7 @@ export default function ProjectsListClient({
               {/* Footer */}
               <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <span className="text-xs text-slate-400">
-                  Created{" "}
-                  {PROJECT_DATE_FORMATTER.format(new Date(project.createdAt))}
+                  Created {formatDate(project.createdAt)}
                 </span>
 
                 <Link
@@ -300,31 +284,15 @@ export default function ProjectsListClient({
         </div>
       )}
 
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600 shadow-sm">
-          <span>
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void fetchProjectsPage(pagination.page - 1)}
-              disabled={refreshing || !pagination.hasPrevPage}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              onClick={() => void fetchProjectsPage(pagination.page + 1)}
-              disabled={refreshing || !pagination.hasNextPage}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        hasPrevPage={pagination.hasPrevPage}
+        hasNextPage={pagination.hasNextPage}
+        disabled={refreshing}
+        onPageChange={(nextPage) => void fetchProjectsPage(nextPage)}
+      />
     </div>
   );
 }

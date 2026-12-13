@@ -11,6 +11,7 @@ import {
   Monitor,
   Save,
 } from "lucide-react";
+import { createMonitorSchema } from "@/lib/validation/monitors";
 
 export interface ActiveProjectOption {
   _id: string;
@@ -74,20 +75,27 @@ export default function NewMonitorClient({
         throw new Error("Enter valid HTTP status codes between 200 and 599.");
       }
 
+      const parsed = createMonitorSchema.safeParse({
+        projectId,
+        name,
+        url,
+        type,
+        interval,
+        timeout,
+        expectedStatusCodes: [...new Set(statusCodes)],
+      });
+      if (!parsed.success) {
+        throw new Error(
+          parsed.error.issues[0]?.message || "Invalid monitor fields.",
+        );
+      }
+
       const response = await fetch("/api/monitors", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          projectId,
-          name,
-          url,
-          type,
-          interval,
-          timeout,
-          expectedStatusCodes: [...new Set(statusCodes)],
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const result = await response.json();
@@ -333,7 +341,7 @@ export default function NewMonitorClient({
             disabled={
               submitting || initialProjects.length === 0 || !projectId
             }
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <>

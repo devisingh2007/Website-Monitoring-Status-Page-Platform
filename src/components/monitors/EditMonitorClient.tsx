@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Globe, Loader2, Monitor, Save } from "lucide-react";
 import type { SerializedMonitorItem } from "@/lib/queries/monitors";
+import { updateMonitorSchema } from "@/lib/validation/monitors";
 
 type MonitorType = "website" | "api";
 
@@ -69,20 +70,27 @@ export default function EditMonitorClient({
 
       const uniqueStatusCodes = [...new Set(statusCodes)];
 
+      const parsed = updateMonitorSchema.safeParse({
+        name,
+        url,
+        type,
+        interval,
+        timeout,
+        expectedStatusCodes: uniqueStatusCodes,
+        enabled,
+      });
+      if (!parsed.success) {
+        throw new Error(
+          parsed.error.issues[0]?.message || "Invalid monitor fields.",
+        );
+      }
+
       const response = await fetch(`/api/monitors/${monitorId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          name,
-          url,
-          type,
-          interval,
-          timeout,
-          expectedStatusCodes: uniqueStatusCodes,
-          enabled,
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const result = await response.json();
@@ -347,7 +355,7 @@ export default function EditMonitorClient({
           <button
             type="submit"
             disabled={saving || !name.trim() || !url.trim()}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold !text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? (
               <>

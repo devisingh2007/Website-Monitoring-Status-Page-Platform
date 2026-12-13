@@ -11,6 +11,7 @@ import {
   Save,
   ShieldAlert,
 } from "lucide-react";
+import { createIncidentSchema } from "@/lib/validation/incidents";
 import type { IncidentSeverity, IncidentStatus } from "@/types/incident";
 
 export interface IncidentMonitorOption {
@@ -85,18 +86,25 @@ export default function NewIncidentClient({
       setSubmitting(true);
       setError("");
 
+      const parsed = createIncidentSchema.safeParse({
+        monitorId,
+        title,
+        description,
+        severity,
+        status,
+      });
+      if (!parsed.success) {
+        throw new Error(
+          parsed.error.issues[0]?.message || "Invalid incident details.",
+        );
+      }
+
       const response = await fetch("/api/incidents", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          monitorId,
-          title: title.trim(),
-          description: description.trim(),
-          severity,
-          status,
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const result = await response.json();
@@ -301,7 +309,7 @@ export default function NewIncidentClient({
               title.trim().length < 3 ||
               description.trim().length < 3
             }
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold !text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <>

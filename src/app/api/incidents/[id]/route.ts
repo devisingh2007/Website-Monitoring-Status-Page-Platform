@@ -9,6 +9,7 @@ import { parseJsonRequest } from "@/lib/auth/route-helpers";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { getIncidentDetails } from "@/lib/queries/incidents";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { updateIncidentSchema } from "@/lib/validation/incidents";
 import Incident from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
@@ -22,7 +23,6 @@ type IncidentStatus =
   | "identified"
   | "monitoring"
   | "resolved";
-type IncidentSeverity = "minor" | "major" | "critical";
 
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
@@ -100,95 +100,23 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return bodyResult.response;
     }
 
-    if (
-      !bodyResult.data ||
-      typeof bodyResult.data !== "object" ||
-      Array.isArray(bodyResult.data)
-    ) {
+    const parsed = updateIncidentSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: "Invalid request body" },
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message || "Invalid request body",
+        },
         { status: 400 },
       );
     }
 
-    const body = bodyResult.data as Record<string, unknown>;
-
-    const allowedFields = ["title", "description", "severity", "status"];
-    const hasAllowedField = allowedFields.some((field) =>
-      Object.prototype.hasOwnProperty.call(body, field),
-    );
-
-    if (!hasAllowedField) {
-      return NextResponse.json(
-        { success: false, message: "No valid fields provided" },
-        { status: 400 },
-      );
-    }
-
-    let validatedTitle: string | undefined;
-    if (Object.prototype.hasOwnProperty.call(body, "title")) {
-      if (
-        typeof body.title !== "string" ||
-        body.title.trim().length < 3 ||
-        body.title.trim().length > 150
-      ) {
-        return NextResponse.json(
-          { success: false, message: "Invalid incident title" },
-          { status: 400 },
-        );
-      }
-      validatedTitle = body.title.trim();
-    }
-
-    let validatedDescription: string | undefined;
-    if (Object.prototype.hasOwnProperty.call(body, "description")) {
-      if (
-        typeof body.description !== "string" ||
-        body.description.trim().length < 3 ||
-        body.description.trim().length > 1000
-      ) {
-        return NextResponse.json(
-          { success: false, message: "Invalid description" },
-          { status: 400 },
-        );
-      }
-      validatedDescription = body.description.trim();
-    }
-
-    const severities: readonly IncidentSeverity[] = [
-      "minor",
-      "major",
-      "critical",
-    ];
-    let validatedSeverity: IncidentSeverity | undefined;
-    if (Object.prototype.hasOwnProperty.call(body, "severity")) {
-      const matched = severities.find((s) => s === body.severity);
-      if (!matched) {
-        return NextResponse.json(
-          { success: false, message: "Invalid severity" },
-          { status: 400 },
-        );
-      }
-      validatedSeverity = matched;
-    }
-
-    const statuses: readonly IncidentStatus[] = [
-      "investigating",
-      "identified",
-      "monitoring",
-      "resolved",
-    ];
-    let validatedStatus: IncidentStatus | undefined;
-    if (Object.prototype.hasOwnProperty.call(body, "status")) {
-      const matched = statuses.find((s) => s === body.status);
-      if (!matched) {
-        return NextResponse.json(
-          { success: false, message: "Invalid incident status" },
-          { status: 400 },
-        );
-      }
-      validatedStatus = matched;
-    }
+    const {
+      title: validatedTitle,
+      description: validatedDescription,
+      severity: validatedSeverity,
+      status: validatedStatus,
+    } = parsed.data;
 
     const existingIncident = await Incident.findById(id)
       .select("monitorId")

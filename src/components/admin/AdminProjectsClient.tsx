@@ -3,22 +3,17 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import AdminSearchBar from "@/components/admin/AdminSearchBar";
+import { formatDate } from "@/lib/format";
 import type { AdminOwnerOption, AdminProjectRow } from "@/lib/queries/admin";
 
 type ProjectStatusFilter = "all" | "active" | "inactive";
-
-const PROJECT_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
 
 function formatProjectDate(value: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     return "Unknown";
   }
-  return PROJECT_DATE_FORMATTER.format(parsed);
+  return formatDate(parsed);
 }
 
 interface AdminProjectsClientProps {
@@ -26,7 +21,10 @@ interface AdminProjectsClientProps {
   initialOwners: AdminOwnerOption[];
   initialTotal: number;
   initialTotalPages: number;
+  initialPage?: number;
+  initialSearch?: string;
   initialOwner?: string;
+  initialStatus?: ProjectStatusFilter;
 }
 
 /**
@@ -37,16 +35,20 @@ export default function AdminProjectsClient({
   initialOwners,
   initialTotal,
   initialTotalPages,
+  initialPage = 1,
+  initialSearch = "",
   initialOwner = "all",
+  initialStatus = "all",
 }: AdminProjectsClientProps) {
   const [projects, setProjects] = useState<AdminProjectRow[]>(initialProjects);
   const [owners] = useState<AdminOwnerOption[]>(initialOwners);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(Math.max(1, initialTotalPages));
-  const [page, setPage] = useState(1);
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(initialPage);
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch);
   const [ownerFilter, setOwnerFilter] = useState(initialOwner);
-  const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>("all");
+  const [statusFilter, setStatusFilter] =
+    useState<ProjectStatusFilter>(initialStatus);
   const [loading, setLoading] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -73,6 +75,21 @@ export default function AdminProjectsClient({
     }
     if (statusFilter !== "all") {
       params.set("status", statusFilter);
+    }
+
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams();
+      if (page > 1) urlParams.set("page", String(page));
+      if (appliedSearch) urlParams.set("search", appliedSearch);
+      if (ownerFilter !== "all") urlParams.set("owner", ownerFilter);
+      if (statusFilter !== "all") urlParams.set("status", statusFilter);
+      window.history.replaceState(
+        null,
+        "",
+        urlParams.toString()
+          ? `/admin/projects?${urlParams.toString()}`
+          : "/admin/projects",
+      );
     }
 
     fetch(`/api/admin/projects?${params.toString()}`, { cache: "no-store" })

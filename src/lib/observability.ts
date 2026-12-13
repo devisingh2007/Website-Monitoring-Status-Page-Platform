@@ -1,3 +1,5 @@
+import { OBSERVABILITY_TIMEOUT_MS } from "@/lib/constants";
+
 export interface ServerErrorTelemetryInput {
   digest?: string;
   message: string;
@@ -52,7 +54,7 @@ async function postTelemetryPayload(
   body: string,
 ): Promise<void> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3000);
+  const timeout = setTimeout(() => controller.abort(), OBSERVABILITY_TIMEOUT_MS);
   try {
     await fetch(url, {
       method: "POST",

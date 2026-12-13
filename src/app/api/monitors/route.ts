@@ -15,6 +15,7 @@ import { canAccessProject } from "@/lib/auth/scoping";
 import { validateMonitorTarget } from "@/lib/monitoring/validateUrl";
 import { getMonitorsList } from "@/lib/queries/monitors";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { createMonitorSchema } from "@/lib/validation/monitors";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
 
@@ -56,8 +57,7 @@ export async function GET(request: NextRequest) {
     );
   }
 }
-//! interval 5,10,15,20,25,30 minute hi ho sakta hai schema me set kiya hai 
-
+// Monitor interval values are constrained by MONITOR_ALLOWED_INTERVALS (5-30m).
 export async function POST(request: NextRequest) {
   try {
     const csrfError = enforceSameOrigin(request);
@@ -85,180 +85,39 @@ export async function POST(request: NextRequest) {
       return bodyResult.response;
     }
 
-    if (
-      !bodyResult.data ||
-      typeof bodyResult.data !== "object" ||
-      Array.isArray(bodyResult.data)
-    ) {
+    const parsed = createMonitorSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: "Invalid request body." },
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message || "Invalid monitor payload.",
+        },
         { status: 400 },
       );
     }
 
-    const body = bodyResult.data as Record<string, unknown>;
-
     const {
       projectId,
-      name,
+      name: monitorName,
       url,
-      type,
-      interval = 300,
-      timeout = 10000,
-      expectedStatusCodes = [200],
-    } = body;
-
-    if (
-      typeof projectId !== "string" ||
-      typeof name !== "string" ||
-      typeof url !== "string" ||
-      typeof type !== "string" ||
-      !projectId ||
-      !name ||
-      !url ||
-      !type
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project ID, name, URL and type are required.",
-        },
-        { status: 400 }
-      );
-    }
+      type: validatedType,
+      interval,
+      timeout,
+      expectedStatusCodes: uniqueStatusCodes,
+    } = parsed.data;
 
     await connectDB();
 
-    if (!mongoose.Types.ObjectId.isValid(projectId)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid project ID.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const monitorName = String(name).trim();
-
-    if (monitorName.length < 2 || monitorName.length > 100) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Monitor name must be between 2 and 100 characters.",
-        },
-        { status: 400 }
-      );
-    }
-
-    let parsedUrl: URL;
-
-    try {
-      parsedUrl = new URL(String(url).trim());
-    } catch {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Please provide a valid URL.",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (
-      !["http:", "https:"].includes(parsedUrl.protocol) ||
-      !parsedUrl.hostname ||
-      parsedUrl.username ||
-      parsedUrl.password ||
-      String(url).trim().length > 2048
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Only valid HTTP and HTTPS URLs are supported.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const targetValidation = await validateMonitorTarget(parsedUrl.toString());
+    const targetValidation = await validateMonitorTarget(url);
     if (!targetValidation.valid) {
       return NextResponse.json(
         {
           success: false,
           message: targetValidation.message,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
-
-    const allowedTypes = ["website", "api"] as const;
-    const validatedType = allowedTypes.find((t) => t === type);
-
-    if (!validatedType) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Monitor type must be website or api.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const allowedIntervals = [300, 600, 900, 1200, 1500, 1800];
-
-    if (
-      typeof interval !== "number" ||
-      !Number.isInteger(interval) ||
-      !allowedIntervals.includes(interval)
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid interval. Choose between 5 and 30 minutes.",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (
-      typeof timeout !== "number" ||
-      !Number.isInteger(timeout) ||
-      timeout < 1000 ||
-      timeout > 30000
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Timeout must be between 1000 and 30000 milliseconds.",
-        },
-        { status: 400 }
-      );
-    }
-
-    
-    if (
-      !Array.isArray(expectedStatusCodes) ||
-      expectedStatusCodes.length === 0 ||
-      expectedStatusCodes.length > 20 ||
-      expectedStatusCodes.some(
-        (code: unknown) =>
-          typeof code !== "number" ||
-          !Number.isInteger(code) ||
-          code < 200 ||
-          code > 599
-      )
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Expected status codes must be integers between 200 and 599.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const uniqueStatusCodes = [...new Set(expectedStatusCodes as number[])];
 
     
     const project = await Project.findById(projectId);
@@ -297,7 +156,7 @@ export async function POST(request: NextRequest) {
     const monitor = await Monitor.create({
       projectId: new mongoose.Types.ObjectId(projectId),
       name: monitorName,
-      url: targetValidation.normalizedUrl || parsedUrl.toString(),
+      url: targetValidation.normalizedUrl || url,
       type: validatedType,
       interval,
       timeout,

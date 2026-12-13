@@ -10,6 +10,10 @@ import {
   userProjectsTag,
 } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
+import {
+  createProjectSchema,
+  normalizeProjectSlug,
+} from "@/lib/validation/projects";
 import Project from "@/models/Project";
 
 export interface CreateProjectActionState {
@@ -21,14 +25,6 @@ export interface CreateProjectActionState {
   };
 }
 
-function normalizeSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
 /**
  * Server Action that creates a project and performs blocking cache tag invalidation.
  */
@@ -38,33 +34,26 @@ export async function createProjectAction(
 ): Promise<CreateProjectActionState> {
   const user = await requirePageUser("client");
 
-  const name = String(formData.get("name") ?? "").trim();
+  const rawName = String(formData.get("name") ?? "").trim();
   const rawSlug = String(formData.get("slug") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const slug = normalizeSlug(rawSlug || name);
+  const rawDescription = String(formData.get("description") ?? "").trim();
+  const fallbackSlug = normalizeProjectSlug(rawSlug || rawName);
 
-  const fields = { name, slug, description };
+  const fields = {
+    name: rawName,
+    slug: fallbackSlug,
+    description: rawDescription,
+  };
 
-  if (name.length < 2 || name.length > 100) {
+  const parsed = createProjectSchema.safeParse(fields);
+  if (!parsed.success) {
     return {
-      error: "Project name must be between 2 and 100 characters.",
+      error: parsed.error.issues[0]?.message || "Invalid project fields.",
       fields,
     };
   }
 
-  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
-    return {
-      error: "Project slug must contain lowercase letters, numbers, or hyphens.",
-      fields,
-    };
-  }
-
-  if (description.length > 500) {
-    return {
-      error: "Description cannot exceed 500 characters.",
-      fields,
-    };
-  }
+  const { name, slug, description } = parsed.data;
 
   try {
     await connectDB();

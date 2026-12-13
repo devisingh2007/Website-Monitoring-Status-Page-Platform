@@ -1,6 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
-import mongoose from "mongoose";
 import { CACHE_TAGS, revalidateCacheTags } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { requireAuth } from "@/lib/auth/guards";
@@ -8,6 +7,7 @@ import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { checkMonitorAccess } from "@/lib/auth/scoping";
 import { getIncidentsList } from "@/lib/queries/incidents";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { createIncidentSchema } from "@/lib/validation/incidents";
 import Incident from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
 import { runWithOptionalTransaction } from "@/lib/with-optional-transaction";
@@ -80,16 +80,9 @@ export async function POST(request: Request) {
       return rateLimitError;
     }
 
-    let body: Record<string, unknown>;
+    let rawBody: unknown;
     try {
-      const raw = await request.json();
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-        return NextResponse.json(
-          { success: false, message: "Invalid request body" },
-          { status: 400 },
-        );
-      }
-      body = raw as Record<string, unknown>;
+      rawBody = await request.json();
     } catch {
       return NextResponse.json(
         { success: false, message: "Invalid JSON body" },
@@ -97,73 +90,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const { monitorId, title, description, severity, status } = body;
-
-    if (
-      typeof monitorId !== "string" ||
-      typeof title !== "string" ||
-      typeof description !== "string" ||
-      typeof severity !== "string" ||
-      !monitorId ||
-      !title ||
-      !description ||
-      !severity
-    ) {
+    const parsed = createIncidentSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
         {
           success: false,
-          message: "monitorId, title, description and severity are required",
+          message:
+            parsed.error.issues[0]?.message ||
+            "monitorId, title, description and severity are required",
         },
         { status: 400 },
       );
     }
 
-    if (!mongoose.Types.ObjectId.isValid(monitorId)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid monitor ID" },
-        { status: 400 },
-      );
-    }
-
-    if (
-      title.trim().length < 3 ||
-      title.trim().length > 150 ||
-      description.trim().length < 3 ||
-      description.trim().length > 1000
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid title or description" },
-        { status: 400 },
-      );
-    }
-
-    const allowedSeverities = ["minor", "major", "critical"] as const;
-    const validatedSeverity = allowedSeverities.find((s) => s === severity);
-
-    if (!validatedSeverity) {
-      return NextResponse.json(
-        { success: false, message: "Invalid incident severity" },
-        { status: 400 },
-      );
-    }
-
-    const allowedStatuses = [
-      "investigating",
-      "identified",
-      "monitoring",
-      "resolved",
-    ] as const;
-    const validatedStatus =
-      status === undefined
-        ? ("investigating" as const)
-        : allowedStatuses.find((s) => s === status);
-
-    if (!validatedStatus) {
-      return NextResponse.json(
-        { success: false, message: "Invalid incident status" },
-        { status: 400 },
-      );
-    }
+    const {
+      monitorId,
+      title,
+      description,
+      severity: validatedSeverity,
+      status: validatedStatus,
+    } = parsed.data;
 
     await connectDB();
 

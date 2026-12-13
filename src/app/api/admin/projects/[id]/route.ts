@@ -42,6 +42,18 @@ interface PopulatedOwner {
   isActive: boolean;
 }
 
+function isPopulatedOwner(value: unknown): value is PopulatedOwner {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "_id" in value &&
+    "name" in value &&
+    typeof (value as { name: unknown }).name === "string" &&
+    "email" in value &&
+    typeof (value as { email: unknown }).email === "string"
+  );
+}
+
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     const csrfError = enforceSameOrigin(request);
@@ -156,12 +168,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       ...(userId !== undefined ? [CACHE_TAGS.incidents] : []),
     ]);
 
-    const populatedOwner =
-      updated.userId &&
-      typeof updated.userId === "object" &&
-      "email" in updated.userId
-        ? (updated.userId as unknown as PopulatedOwner)
-        : null;
+    const populatedOwner = isPopulatedOwner(updated.userId)
+      ? updated.userId
+      : null;
 
     return NextResponse.json(
       {

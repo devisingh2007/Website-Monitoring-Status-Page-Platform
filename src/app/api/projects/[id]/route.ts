@@ -16,6 +16,7 @@ import { canAccessProject } from "@/lib/auth/scoping";
 import { enforceMutationRateLimit } from "@/lib/auth/rate-limit";
 import { getProjectDetails } from "@/lib/queries/projects";
 import { enforceSameOrigin } from "@/lib/security/same-origin";
+import { updateProjectSchema } from "@/lib/validation/projects";
 import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
 
@@ -198,20 +199,18 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return bodyResult.response;
     }
 
-    if (
-      !bodyResult.data ||
-      typeof bodyResult.data !== "object" ||
-      Array.isArray(bodyResult.data)
-    ) {
+    const parsed = updateProjectSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: "Invalid request body" },
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message || "Invalid request body",
+        },
         { status: 400 },
       );
     }
 
     await connectDB();
-
-    const body = bodyResult.data as Record<string, unknown>;
 
     const project = await Project.findById(id);
 
@@ -232,12 +231,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
-    const allowedFields = ["name", "description", "slug", "isActive"] as const;
-
-    for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(body, field)) {
-        project.set(field, body[field]);
-      }
+    if (parsed.data.name !== undefined) project.set("name", parsed.data.name);
+    if (parsed.data.description !== undefined) {
+      project.set("description", parsed.data.description);
+    }
+    if (parsed.data.slug !== undefined) project.set("slug", parsed.data.slug);
+    if (parsed.data.isActive !== undefined) {
+      project.set("isActive", parsed.data.isActive);
     }
 
     await project.save();

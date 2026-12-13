@@ -5,8 +5,14 @@
   --background: #f8fafc;
   --foreground: #0f172a;
 
+  --surface-card: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
 
   --success: #16a34a;
   --danger: #dc2626;
