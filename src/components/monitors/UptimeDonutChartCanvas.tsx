@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 export interface UptimePieDatum {
   name: string;
@@ -43,9 +37,7 @@ export default function UptimeDonutChartCanvas({
           ))}
         </Pie>
 
-        <Tooltip
-          formatter={(value, name) => [`${value} checks`, name]}
-        />
+        <Tooltip formatter={(value, name) => [`${value} checks`, name]} />
       </PieChart>
     </ResponsiveContainer>
   );

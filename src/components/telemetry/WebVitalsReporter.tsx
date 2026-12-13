@@ -16,7 +16,10 @@ function reportMetric(metric: WebVitalsMetric): void {
     navigationURL: metric.navigationURL,
   });
 
-  if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.sendBeacon === "function"
+  ) {
     const blob = new Blob([body], { type: "application/json" });
     navigator.sendBeacon(endpoint, blob);
     return;

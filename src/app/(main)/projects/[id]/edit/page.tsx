@@ -15,10 +15,7 @@ async function EditProjectContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([
-    requirePageUser("client"),
-    params,
-  ]);
+  const [user, { id }] = await Promise.all([requirePageUser("client"), params]);
   const result = await getProjectDetails(user, id);
 
   if (!result.ok) {
@@ -26,10 +23,7 @@ async function EditProjectContent({
   }
 
   return (
-    <EditProjectClient
-      projectId={id}
-      initialProject={result.data.project}
-    />
+    <EditProjectClient projectId={id} initialProject={result.data.project} />
   );
 }
 

@@ -63,9 +63,7 @@ export default function DeleteUserModal({
       </h3>
       <p className="mt-2 text-sm text-slate-600">
         Are you sure you want to delete{" "}
-        <span className="font-semibold text-slate-900">
-          {targetUser.email}
-        </span>
+        <span className="font-semibold text-slate-900">{targetUser.email}</span>
         ? Users who still own projects must have their projects reassigned
         first.
       </p>

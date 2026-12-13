@@ -18,6 +18,7 @@ import {
   Save,
 } from "lucide-react";
 import type { SerializedIncidentHistory } from "@/lib/queries/incidents";
+import { formatMediumDateTime } from "@/lib/format";
 import type {
   Incident,
   IncidentSeverity,
@@ -26,11 +27,6 @@ import type {
 
 const EditIncidentModal = dynamic(() => import("./EditIncidentModal"), {
   ssr: false,
-});
-
-const INCIDENT_DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
 });
 
 const statusStyles: Record<IncidentStatus, string> = {
@@ -55,9 +51,7 @@ const statuses: IncidentStatus[] = [
 
 function formatDate(date: string) {
   const parsed = new Date(date);
-  return Number.isNaN(parsed.getTime())
-    ? date
-    : INCIDENT_DETAIL_DATE_FORMATTER.format(parsed);
+  return Number.isNaN(parsed.getTime()) ? date : formatMediumDateTime(parsed);
 }
 
 function formatDuration(
@@ -155,9 +149,7 @@ export default function IncidentDetailsClient({
       setError("");
       setIncident(loadedIncident);
       setSelectedStatus(loadedIncident.status);
-      setHistory(
-        (historyResult.data ?? []) as SerializedIncidentHistory[],
-      );
+      setHistory((historyResult.data ?? []) as SerializedIncidentHistory[]);
       setReferenceMs(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -284,9 +276,7 @@ export default function IncidentDetailsClient({
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Failed to post timeline update",
-        );
+        throw new Error(result.message || "Failed to post timeline update");
       }
 
       setUpdateMessage("");

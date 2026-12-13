@@ -14,10 +14,7 @@ interface IncidentManagerOptions {
 }
 
 export type MonitorIncidentAction =
-  | "incident_created"
-  | "existing_incident"
-  | "incident_resolved"
-  | "no_action";
+  "incident_created" | "existing_incident" | "incident_resolved" | "no_action";
 
 export interface MonitorIncidentResult {
   action: MonitorIncidentAction;

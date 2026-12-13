@@ -25,7 +25,5 @@ export default async function ProfilePageContent({
     redirect(user.role === "admin" ? "/admin" : "/dashboard");
   }
 
-  return (
-    <AccountSecurityPanel initialProfile={user} hideHeader={hideHeader} />
-  );
+  return <AccountSecurityPanel initialProfile={user} hideHeader={hideHeader} />;
 }

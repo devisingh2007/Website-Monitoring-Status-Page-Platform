@@ -62,7 +62,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       return NextResponse.json(
         {
           success: false,
-          message: "Forbidden: You do not have permission to check this monitor",
+          message:
+            "Forbidden: You do not have permission to check this monitor",
         },
         { status: 403 },
       );

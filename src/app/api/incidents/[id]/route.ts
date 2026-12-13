@@ -19,10 +19,7 @@ type RouteContext = {
 };
 
 type IncidentStatus =
-  | "investigating"
-  | "identified"
-  | "monitoring"
-  | "resolved";
+  "investigating" | "identified" | "monitoring" | "resolved";
 
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
@@ -138,86 +135,92 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         return NextResponse.json(
           {
             success: false,
-            message: "Forbidden: You do not have permission to edit this incident",
+            message:
+              "Forbidden: You do not have permission to edit this incident",
           },
           { status: 403 },
         );
       }
     }
 
-    const updatedIncident = await runWithOptionalTransaction(async (session) => {
-      const sessionOption = session ? { session } : undefined;
-      const incident = await Incident.findById(id, null, sessionOption);
+    const updatedIncident = await runWithOptionalTransaction(
+      async (session) => {
+        const sessionOption = session ? { session } : undefined;
+        const incident = await Incident.findById(id, null, sessionOption);
 
-      if (!incident) {
-        throw new Error("INCIDENT_NOT_FOUND");
-      }
+        if (!incident) {
+          throw new Error("INCIDENT_NOT_FOUND");
+        }
 
-      const historyEntries: {
-        incidentId: mongoose.Types.ObjectId;
-        message: string;
-        status: IncidentStatus | null;
-      }[] = [];
+        const historyEntries: {
+          incidentId: mongoose.Types.ObjectId;
+          message: string;
+          status: IncidentStatus | null;
+        }[] = [];
 
-      let statusChanged = false;
+        let statusChanged = false;
 
-      if (validatedTitle !== undefined && incident.title !== validatedTitle) {
-        incident.title = validatedTitle;
-        historyEntries.push({
-          incidentId: incident._id,
-          message: `Title updated: ${validatedTitle}`,
-          status: null,
-        });
-      }
+        if (validatedTitle !== undefined && incident.title !== validatedTitle) {
+          incident.title = validatedTitle;
+          historyEntries.push({
+            incidentId: incident._id,
+            message: `Title updated: ${validatedTitle}`,
+            status: null,
+          });
+        }
 
-      if (
-        validatedDescription !== undefined &&
-        incident.description !== validatedDescription
-      ) {
-        incident.description = validatedDescription;
-        historyEntries.push({
-          incidentId: incident._id,
-          message: "Incident description updated",
-          status: null,
-        });
-      }
+        if (
+          validatedDescription !== undefined &&
+          incident.description !== validatedDescription
+        ) {
+          incident.description = validatedDescription;
+          historyEntries.push({
+            incidentId: incident._id,
+            message: "Incident description updated",
+            status: null,
+          });
+        }
 
-      if (
-        validatedSeverity !== undefined &&
-        incident.severity !== validatedSeverity
-      ) {
-        const previousSeverity = incident.severity;
-        incident.severity = validatedSeverity;
-        historyEntries.push({
-          incidentId: incident._id,
-          message: `Severity changed: ${previousSeverity} → ${validatedSeverity}`,
-          status: null,
-        });
-      }
+        if (
+          validatedSeverity !== undefined &&
+          incident.severity !== validatedSeverity
+        ) {
+          const previousSeverity = incident.severity;
+          incident.severity = validatedSeverity;
+          historyEntries.push({
+            incidentId: incident._id,
+            message: `Severity changed: ${previousSeverity} → ${validatedSeverity}`,
+            status: null,
+          });
+        }
 
-      if (validatedStatus !== undefined && incident.status !== validatedStatus) {
-        const previousStatus = incident.status;
-        incident.status = validatedStatus;
-        statusChanged = true;
-        historyEntries.push({
-          incidentId: incident._id,
-          message: `Status changed: ${previousStatus} → ${validatedStatus}`,
-          status: validatedStatus,
-        });
-      }
+        if (
+          validatedStatus !== undefined &&
+          incident.status !== validatedStatus
+        ) {
+          const previousStatus = incident.status;
+          incident.status = validatedStatus;
+          statusChanged = true;
+          historyEntries.push({
+            incidentId: incident._id,
+            message: `Status changed: ${previousStatus} → ${validatedStatus}`,
+            status: validatedStatus,
+          });
+        }
 
-      if (statusChanged) {
-        incident.resolvedAt =
-          incident.status === "resolved" ? new Date() : null;
-      }
+        if (statusChanged) {
+          incident.resolvedAt =
+            incident.status === "resolved" ? new Date() : null;
+        }
 
-      if (historyEntries.length > 0) {
-        await incident.save(sessionOption);
-        await IncidentHistory.create(historyEntries, sessionOption);
-      }
+        if (historyEntries.length > 0) {
+          await incident.save(sessionOption);
+          await IncidentHistory.create(historyEntries, sessionOption);
+        }
 
-      return incident;
-    });
+        return incident;
+      },
+    );
 
     revalidateCacheTags([
       CACHE_TAGS.incidents,

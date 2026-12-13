@@ -126,43 +126,46 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          message: "Forbidden: You do not have permission to create incidents for this monitor",
+          message:
+            "Forbidden: You do not have permission to create incidents for this monitor",
         },
         { status: 403 },
       );
     }
 
-    const createdIncident = await runWithOptionalTransaction(async (session) => {
-      const [incident] = await Incident.create(
-        [
-          {
-            monitorId,
-            title: title.trim(),
-            description: description.trim(),
-            severity: validatedSeverity,
-            status: validatedStatus,
-            isManual: true,
-            ...(validatedStatus === "resolved" && {
-              resolvedAt: new Date(),
-            }),
-          },
-        ],
-        session ? { session } : undefined,
-      );
+    const createdIncident = await runWithOptionalTransaction(
+      async (session) => {
+        const [incident] = await Incident.create(
+          [
+            {
+              monitorId,
+              title: title.trim(),
+              description: description.trim(),
+              severity: validatedSeverity,
+              status: validatedStatus,
+              isManual: true,
+              ...(validatedStatus === "resolved" && {
+                resolvedAt: new Date(),
+              }),
+            },
+          ],
+          session ? { session } : undefined,
+        );
 
-      await IncidentHistory.create(
-        [
-          {
-            incidentId: incident._id,
-            message: `Incident manually created: ${incident.title}`,
-            status: incident.status,
-          },
-        ],
-        session ? { session } : undefined,
-      );
+        await IncidentHistory.create(
+          [
+            {
+              incidentId: incident._id,
+              message: `Incident manually created: ${incident.title}`,
+              status: incident.status,
+            },
+          ],
+          session ? { session } : undefined,
+        );
 
-      return incident;
-    });
+        return incident;
+      },
+    );
 
     revalidateCacheTags([
       CACHE_TAGS.incidents,

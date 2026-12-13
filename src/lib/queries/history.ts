@@ -50,7 +50,10 @@ export function parseHistorySearchParams(
   const status: "all" | CheckHistoryStatus =
     rawStatus === "success" || rawStatus === "failure" ? rawStatus : "all";
   const range: CheckHistoryTimeRange =
-    rawRange === "24h" || rawRange === "7d" || rawRange === "30d" || rawRange === "all"
+    rawRange === "24h" ||
+    rawRange === "7d" ||
+    rawRange === "30d" ||
+    rawRange === "all"
       ? rawRange
       : "7d";
 
@@ -92,7 +95,12 @@ export interface CheckHistoryPayload {
 
 export type CheckHistoryQueryResult =
   | ({ ok: true; generatedAt: number } & CheckHistoryPayload)
-  | { ok: false; status: 400 | 403 | 404; message: string; generatedAt: number };
+  | {
+      ok: false;
+      status: 400 | 403 | 404;
+      message: string;
+      generatedAt: number;
+    };
 
 const RANGE_DURATIONS: Record<Exclude<CheckHistoryTimeRange, "all">, number> = {
   "24h": 24 * 60 * 60 * 1000,
@@ -136,7 +144,11 @@ export async function getCheckHistoryData(
     };
   }
 
-  if (monitorId && monitorId !== "all" && !mongoose.Types.ObjectId.isValid(monitorId)) {
+  if (
+    monitorId &&
+    monitorId !== "all" &&
+    !mongoose.Types.ObjectId.isValid(monitorId)
+  ) {
     return {
       ok: false,
       status: 400,
@@ -145,7 +157,12 @@ export async function getCheckHistoryData(
     };
   }
 
-  if (status && status !== "all" && status !== "success" && status !== "failure") {
+  if (
+    status &&
+    status !== "all" &&
+    status !== "success" &&
+    status !== "failure"
+  ) {
     return {
       ok: false,
       status: 400,
@@ -154,7 +171,10 @@ export async function getCheckHistoryData(
     };
   }
 
-  if (effectiveRange !== "all" && !Object.hasOwn(RANGE_DURATIONS, effectiveRange)) {
+  if (
+    effectiveRange !== "all" &&
+    !Object.hasOwn(RANGE_DURATIONS, effectiveRange)
+  ) {
     return {
       ok: false,
       status: 400,
@@ -192,7 +212,8 @@ export async function getCheckHistoryData(
         return {
           ok: false,
           status: 403,
-          message: "Forbidden: You do not have access to this monitor's history",
+          message:
+            "Forbidden: You do not have access to this monitor's history",
           generatedAt: Date.now(),
         };
       }
@@ -230,15 +251,15 @@ export async function getCheckHistoryData(
     filter.checkedAt = {
       $gte: new Date(
         Date.now() -
-          RANGE_DURATIONS[effectiveRange as Exclude<CheckHistoryTimeRange, "all">],
+          RANGE_DURATIONS[
+            effectiveRange as Exclude<CheckHistoryTimeRange, "all">
+          ],
       ),
     };
   }
 
   const monitorDropdownFilter =
-    accessibleMonitorIds === null
-      ? {}
-      : { _id: { $in: accessibleMonitorIds } };
+    accessibleMonitorIds === null ? {} : { _id: { $in: accessibleMonitorIds } };
 
   const skip = (page - 1) * limit;
   const [checks, summaryRows, rawMonitors] = await Promise.all([

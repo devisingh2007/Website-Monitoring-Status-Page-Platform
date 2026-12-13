@@ -51,9 +51,7 @@ function NavbarPageTitle({ defaultTitle }: { defaultTitle: string }) {
               : defaultTitle);
 
   return (
-    <p className="truncate text-lg font-semibold text-slate-900">
-      {pageTitle}
-    </p>
+    <p className="truncate text-lg font-semibold text-slate-900">{pageTitle}</p>
   );
 }
 

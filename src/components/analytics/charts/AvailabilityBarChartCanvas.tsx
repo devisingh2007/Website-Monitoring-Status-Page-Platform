@@ -52,7 +52,9 @@ export default function AvailabilityBarChartCanvas({
             tickLine={false}
             axisLine={false}
           />
-          <Tooltip formatter={(value, name) => [`${value ?? 0} checks`, name]} />
+          <Tooltip
+            formatter={(value, name) => [`${value ?? 0} checks`, name]}
+          />
           <Legend />
           <Bar
             dataKey="successfulChecks"

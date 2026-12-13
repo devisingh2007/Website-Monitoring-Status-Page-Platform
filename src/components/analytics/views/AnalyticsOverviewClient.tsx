@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import AnalyticsShell from "@/components/analytics/AnalyticsShell";
+import { formatNumber } from "@/lib/format";
 import {
   buildAnalyticsHref,
   formatBucketTime,
@@ -129,8 +130,8 @@ export default function AnalyticsOverviewClient(props: AnalyticsInitialState) {
                   : "N/A"}
               </p>
               <p className="mt-1.5 text-xs text-slate-500">
-                {summary.successfulChecks.toLocaleString("en-IN")} of{" "}
-                {summary.totalChecks.toLocaleString("en-IN")} checks passed
+                {formatNumber(summary.successfulChecks)} of{" "}
+                {formatNumber(summary.totalChecks)} checks passed
               </p>
             </div>
 

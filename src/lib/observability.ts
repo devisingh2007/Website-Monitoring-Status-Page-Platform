@@ -54,7 +54,10 @@ async function postTelemetryPayload(
   body: string,
 ): Promise<void> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), OBSERVABILITY_TIMEOUT_MS);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    OBSERVABILITY_TIMEOUT_MS,
+  );
   try {
     await fetch(url, {
       method: "POST",
@@ -83,7 +86,8 @@ export async function reportServerError(
       JSON.stringify({
         kind: "server-error",
         timestamp: new Date().toISOString(),
-        environment: process.env.APP_ENV || process.env.NODE_ENV || "production",
+        environment:
+          process.env.APP_ENV || process.env.NODE_ENV || "production",
         digest: input.digest,
         message: sanitizedMessage,
         path: sanitizedPath,
@@ -110,7 +114,8 @@ export async function reportServerError(
         event_id: eventId,
         level: "error",
         platform: "javascript",
-        environment: process.env.APP_ENV || process.env.NODE_ENV || "production",
+        environment:
+          process.env.APP_ENV || process.env.NODE_ENV || "production",
         message: sanitizedMessage,
         tags: {
           routePath: input.routePath,

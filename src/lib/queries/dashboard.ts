@@ -47,7 +47,11 @@ interface LeanRecentCheck {
 function serializePopulatedMonitor(
   monitorRef: PopulatedMonitorRef | mongoose.Types.ObjectId | null | undefined,
 ) {
-  if (!monitorRef || typeof monitorRef !== "object" || !("name" in monitorRef)) {
+  if (
+    !monitorRef ||
+    typeof monitorRef !== "object" ||
+    !("name" in monitorRef)
+  ) {
     return null;
   }
 
@@ -147,9 +151,7 @@ async function getCachedDashboardData(
   }
 
   const monitorScope =
-    accessibleMonitorIds === null
-      ? {}
-      : { _id: { $in: accessibleMonitorIds } };
+    accessibleMonitorIds === null ? {} : { _id: { $in: accessibleMonitorIds } };
   const monitorRefScope =
     accessibleMonitorIds === null
       ? {}
@@ -239,14 +241,16 @@ async function getCachedDashboardData(
       ? Number(((successfulChecks / totalChecks) * 100).toFixed(2))
       : null;
 
-  const recentIncidents: IncidentInfo[] = rawRecentIncidents.map((incident) => ({
-    _id: incident._id.toString(),
-    title: incident.title,
-    severity: incident.severity,
-    status: incident.status,
-    startedAt: new Date(incident.startedAt).toISOString(),
-    monitorId: serializePopulatedMonitor(incident.monitorId),
-  }));
+  const recentIncidents: IncidentInfo[] = rawRecentIncidents.map(
+    (incident) => ({
+      _id: incident._id.toString(),
+      title: incident.title,
+      severity: incident.severity,
+      status: incident.status,
+      startedAt: new Date(incident.startedAt).toISOString(),
+      monitorId: serializePopulatedMonitor(incident.monitorId),
+    }),
+  );
 
   const recentChecks: CheckInfo[] = rawRecentChecks.map((check) => ({
     _id: check._id.toString(),

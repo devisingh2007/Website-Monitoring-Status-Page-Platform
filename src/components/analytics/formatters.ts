@@ -1,4 +1,9 @@
 import type { AnalyticsRange } from "@/types/analytics";
+import {
+  formatShortDate,
+  formatShortDateHour,
+  formatShortTime,
+} from "@/lib/format";
 
 export interface AnalyticsFilterState {
   range: AnalyticsRange;
@@ -18,22 +23,6 @@ export function buildAnalyticsHref(
   return query ? `${basePath}?${query}` : basePath;
 }
 
-const BUCKET_24H_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const BUCKET_7D_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-});
-
-const BUCKET_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-});
-
 export function formatDurationMs(ms: number): string {
   if (ms <= 0) return "0m";
   const totalSeconds = Math.floor(ms / 1000);
@@ -48,19 +37,22 @@ export function formatDurationMs(ms: number): string {
   return `${days}d ${remHours}h`;
 }
 
-export function formatBucketTime(isoString: string, range: AnalyticsRange): string {
+export function formatBucketTime(
+  isoString: string,
+  range: AnalyticsRange,
+): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return isoString;
 
   if (range === "24h") {
-    return BUCKET_24H_FORMATTER.format(date);
+    return formatShortTime(date);
   }
 
   if (range === "7d") {
-    return BUCKET_7D_FORMATTER.format(date);
+    return formatShortDateHour(date);
   }
 
-  return BUCKET_DATE_FORMATTER.format(date);
+  return formatShortDate(date);
 }
 
 export function getUptimeBadgeStyle(uptime: number | null): {
@@ -73,7 +65,8 @@ export function getUptimeBadgeStyle(uptime: number | null): {
   if (uptime >= 99.9) {
     return {
       label: "Excellent",
-      className: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+      className:
+        "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
     };
   }
   if (uptime >= 98) {
@@ -85,7 +78,8 @@ export function getUptimeBadgeStyle(uptime: number | null): {
   if (uptime >= 95) {
     return {
       label: "Degraded",
-      className: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15",
+      className:
+        "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15",
     };
   }
   return {

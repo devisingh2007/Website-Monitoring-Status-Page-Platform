@@ -7,11 +7,12 @@ interface LinkButtonProps extends LinkProps {
   ariaLabel?: string;
 }
 
-const VARIANT_CLASSES: Record<NonNullable<LinkButtonProps["variant"]>, string> = {
-  primary:
-    "bg-blue-600 text-white shadow-sm hover:bg-blue-700",
-  emerald:
-    "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
+const VARIANT_CLASSES: Record<
+  NonNullable<LinkButtonProps["variant"]>,
+  string
+> = {
+  primary: "bg-blue-600 text-white shadow-sm hover:bg-blue-700",
+  emerald: "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
   secondary:
     "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50",
 };

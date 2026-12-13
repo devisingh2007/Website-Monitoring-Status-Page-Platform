@@ -4,18 +4,13 @@ import { redirect } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getDashboardData } from "@/lib/queries/dashboard";
+import { formatFullTime } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Dashboard",
-  description: "Overview of monitor uptime, response times, and active incidents.",
+  description:
+    "Overview of monitor uptime, response times, and active incidents.",
 };
-
-const SERVER_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  timeZone: "Asia/Kolkata",
-});
 
 function DashboardLoadingSkeleton() {
   return (
@@ -50,7 +45,11 @@ async function DashboardStreamContent() {
   }
 
   const data = await getDashboardData(user);
-  const initialUpdatedAt = SERVER_TIME_FORMATTER.format(new Date());
+  const initialUpdatedAt = formatFullTime(
+    new Date(),
+    undefined,
+    "Asia/Kolkata",
+  );
 
   return (
     <ViewTransition>

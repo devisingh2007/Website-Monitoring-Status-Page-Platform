@@ -15,9 +15,7 @@ interface AdminProjectsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function AdminProjectsContent({
-  searchParams,
-}: AdminProjectsPageProps) {
+async function AdminProjectsContent({ searchParams }: AdminProjectsPageProps) {
   const [, resolvedParams] = await Promise.all([
     requirePageUser("admin"),
     searchParams,

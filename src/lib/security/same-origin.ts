@@ -70,7 +70,8 @@ export function enforceSameOrigin(
   const { requireJsonContentType = true } = options;
 
   if (requireJsonContentType) {
-    const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+    const contentType =
+      request.headers.get("content-type")?.toLowerCase() ?? "";
     if (!contentType.includes("application/json")) {
       return NextResponse.json(
         {
@@ -98,7 +99,10 @@ export function enforceSameOrigin(
     return null;
   }
 
-  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  const secFetchSite = request.headers
+    .get("sec-fetch-site")
+    ?.trim()
+    .toLowerCase();
   if (secFetchSite) {
     if (secFetchSite === "same-origin" || secFetchSite === "none") {
       return null;

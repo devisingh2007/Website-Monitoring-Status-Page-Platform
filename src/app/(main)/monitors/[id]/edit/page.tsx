@@ -5,7 +5,8 @@ import { Loader2 } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Edit Monitor",
-  description: "Update monitor target URL, interval, timeout, and status code rules.",
+  description:
+    "Update monitor target URL, interval, timeout, and status code rules.",
 };
 import EditMonitorClient from "@/components/monitors/EditMonitorClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -16,22 +17,14 @@ async function EditMonitorContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([
-    requirePageUser("client"),
-    params,
-  ]);
+  const [user, { id }] = await Promise.all([requirePageUser("client"), params]);
   const result = await getMonitorDetails(user, id);
 
   if (!result.ok) {
     notFound();
   }
 
-  return (
-    <EditMonitorClient
-      monitorId={id}
-      initialMonitor={result.data}
-    />
-  );
+  return <EditMonitorClient monitorId={id} initialMonitor={result.data} />;
 }
 
 export default function EditMonitorPage({

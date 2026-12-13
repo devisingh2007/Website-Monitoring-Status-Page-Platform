@@ -145,14 +145,18 @@ export default function MonitorConfigAndProject({
           <div>
             <p className="text-xs text-slate-400">Created At</p>
             <p className="mt-1 text-sm text-slate-700">
-              {monitor.createdAt ? formatDateTimeSeconds(monitor.createdAt) : "—"}
+              {monitor.createdAt
+                ? formatDateTimeSeconds(monitor.createdAt)
+                : "—"}
             </p>
           </div>
 
           <div>
             <p className="text-xs text-slate-400">Last Updated</p>
             <p className="mt-1 text-sm text-slate-700">
-              {monitor.updatedAt ? formatDateTimeSeconds(monitor.updatedAt) : "—"}
+              {monitor.updatedAt
+                ? formatDateTimeSeconds(monitor.updatedAt)
+                : "—"}
             </p>
           </div>
         </div>

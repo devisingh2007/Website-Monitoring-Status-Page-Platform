@@ -56,10 +56,7 @@ export default function MonitorDetailsClient({
   );
   const [optimisticMonitor, setOptimisticMonitor] = useOptimistic(
     monitor,
-    (
-      current,
-      next: { enabled: boolean; status: "operational" | "paused" },
-    ) =>
+    (current, next: { enabled: boolean; status: "operational" | "paused" }) =>
       current
         ? {
             ...current,
@@ -409,11 +406,7 @@ export default function MonitorDetailsClient({
         >
           <div className="flex items-center gap-2.5">
             {actionFeedback.type === "success" ? (
-              <CheckCircle2
-                size={18}
-                className="shrink-0"
-                aria-hidden="true"
-              />
+              <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" />
             ) : (
               <AlertTriangle
                 size={18}

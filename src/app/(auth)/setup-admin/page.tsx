@@ -7,7 +7,8 @@ import { getAdminSetupStatus } from "@/lib/queries/auth";
 
 export const metadata: Metadata = {
   title: "Initial Admin Setup",
-  description: "Configure the initial administrator account for ArgusSiteSentinel.",
+  description:
+    "Configure the initial administrator account for ArgusSiteSentinel.",
   robots: {
     index: false,
     follow: false,

@@ -246,7 +246,8 @@ export async function getIncidentsList(
       return {
         ok: false,
         status: 403,
-        message: "Forbidden: You do not have access to this monitor's incidents",
+        message:
+          "Forbidden: You do not have access to this monitor's incidents",
         generatedAt: Date.now(),
       };
     }
@@ -379,9 +380,7 @@ export async function getIncidentDetails(
 
   if (user.role !== "admin") {
     const populatedMonitor = incident.monitorId as
-      | PopulatedIncidentMonitorDoc
-      | mongoose.Types.ObjectId
-      | null;
+      PopulatedIncidentMonitorDoc | mongoose.Types.ObjectId | null;
 
     let allowed = false;
     if (

@@ -3,13 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Loader2,
-  UserPlus,
-} from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 
 interface RegisterResponse {
   success: boolean;

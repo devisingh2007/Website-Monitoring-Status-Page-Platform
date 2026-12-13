@@ -139,7 +139,8 @@ function escapeRegex(value: string): string {
 
 function normalizeMonitorListParams(options?: MonitorsListOptions) {
   const parsedPage = Number(options?.page);
-  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+  const page =
+    Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
 
   const parsedLimit = Number(options?.limit);
   const limit =
@@ -147,7 +148,9 @@ function normalizeMonitorListParams(options?: MonitorsListOptions) {
       ? Math.min(Math.floor(parsedLimit), MAX_MONITORS_LIMIT)
       : DEFAULT_MONITORS_LIMIT;
 
-  const search = options?.search?.trim() ? options.search.trim().slice(0, 100) : "";
+  const search = options?.search?.trim()
+    ? options.search.trim().slice(0, 100)
+    : "";
   const status =
     options?.status === "operational" ||
     options?.status === "down" ||

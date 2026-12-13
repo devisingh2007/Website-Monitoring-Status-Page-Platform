@@ -17,8 +17,7 @@ export interface AuthenticatedUser {
 }
 
 export type AuthGuardResult =
-  | { ok: true; user: AuthenticatedUser }
-  | { ok: false; response: NextResponse };
+  { ok: true; user: AuthenticatedUser } | { ok: false; response: NextResponse };
 
 /**
  * Resolves and caches the current authenticated user for the duration of a server request.

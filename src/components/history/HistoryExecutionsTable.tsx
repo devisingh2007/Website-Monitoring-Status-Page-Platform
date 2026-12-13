@@ -204,7 +204,9 @@ export default function HistoryExecutionsTable({
                           rel="noopener noreferrer"
                           className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-xs text-slate-500 hover:text-blue-600"
                         >
-                          <span className="truncate">{check.monitorId.url}</span>
+                          <span className="truncate">
+                            {check.monitorId.url}
+                          </span>
                           <ExternalLink
                             size={11}
                             className="shrink-0"

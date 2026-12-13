@@ -112,7 +112,6 @@ const MonitorSchema = new Schema<MonitorLook>(
       type: Date,
       default: null,
     },
- 
   },
   {
     timestamps: true,

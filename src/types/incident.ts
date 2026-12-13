@@ -1,8 +1,5 @@
 export type IncidentStatus =
-  | "investigating"
-  | "identified"
-  | "monitoring"
-  | "resolved";
+  "investigating" | "identified" | "monitoring" | "resolved";
 
 export type IncidentSeverity = "minor" | "major" | "critical";
 

@@ -5,7 +5,8 @@ import { Loader2 } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Project Details",
-  description: "View monitors, uptime summary, and configuration for a monitoring project.",
+  description:
+    "View monitors, uptime summary, and configuration for a monitoring project.",
 };
 import ProjectDetailsClient from "@/components/projects/ProjectDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -16,10 +17,7 @@ async function ProjectDetailsContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([
-    requirePageUser("client"),
-    params,
-  ]);
+  const [user, { id }] = await Promise.all([requirePageUser("client"), params]);
   const result = await getProjectDetails(user, id);
 
   if (!result.ok) {

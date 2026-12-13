@@ -7,7 +7,11 @@ export default function MainLoading() {
       role="status"
       aria-live="polite"
     >
-      <Loader2 size={20} className="animate-spin text-blue-600" aria-hidden="true" />
+      <Loader2
+        size={20}
+        className="animate-spin text-blue-600"
+        aria-hidden="true"
+      />
       <span>Loading workspace...</span>
     </div>
   );

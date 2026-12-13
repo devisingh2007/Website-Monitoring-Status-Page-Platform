@@ -204,7 +204,7 @@ export async function getAdminMonitorsData({
         : null;
 
       const owner = project?.userId
-        ? ownerMap.get(project.userId.toString()) ?? null
+        ? (ownerMap.get(project.userId.toString()) ?? null)
         : null;
 
       return {

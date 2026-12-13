@@ -39,7 +39,7 @@ interface MonitorsApiResponse {
 
 function getProjectName(projectId: SerializedMonitorProject | string) {
   return typeof projectId === "object"
-    ? projectId?.name ?? "Unknown Project"
+    ? (projectId?.name ?? "Unknown Project")
     : "Project not populated";
 }
 
@@ -159,7 +159,7 @@ export default function MonitorsListClient({
     return monitors.filter((monitor) => {
       const projectName =
         typeof monitor.projectId === "object"
-          ? monitor.projectId?.name ?? ""
+          ? (monitor.projectId?.name ?? "")
           : "";
 
       const matchesSearch =
@@ -171,8 +171,7 @@ export default function MonitorsListClient({
       const matchesStatus =
         statusFilter === "all" || monitor.status === statusFilter;
 
-      const matchesType =
-        typeFilter === "all" || monitor.type === typeFilter;
+      const matchesType = typeFilter === "all" || monitor.type === typeFilter;
 
       return matchesSearch && matchesStatus && matchesType;
     });
@@ -271,10 +270,7 @@ export default function MonitorsListClient({
             disabled={refreshing}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw
-              size={16}
-              className={refreshing ? "animate-spin" : ""}
-            />
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
             Refresh
           </button>
         </div>

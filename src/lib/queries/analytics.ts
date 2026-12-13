@@ -71,8 +71,10 @@ export function parseAnalyticsSearchParams(
 
   return {
     range,
-    projectId: rawProjectId && rawProjectId.trim() ? rawProjectId.trim() : "all",
-    monitorId: rawMonitorId && rawMonitorId.trim() ? rawMonitorId.trim() : "all",
+    projectId:
+      rawProjectId && rawProjectId.trim() ? rawProjectId.trim() : "all",
+    monitorId:
+      rawMonitorId && rawMonitorId.trim() ? rawMonitorId.trim() : "all",
   };
 }
 
@@ -138,10 +140,7 @@ async function getCachedAnalyticsData(
 
   if (role === "admin") {
     [projects, allMonitorsRaw] = await Promise.all([
-      Project.find({})
-        .select("_id name slug")
-        .sort({ name: 1 })
-        .lean(),
+      Project.find({}).select("_id name slug").sort({ name: 1 }).lean(),
       Monitor.find({})
         .populate("projectId", "name")
         .select(

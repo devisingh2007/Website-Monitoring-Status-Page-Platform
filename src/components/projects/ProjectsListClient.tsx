@@ -47,7 +47,10 @@ export default function ProjectsListClient({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  async function fetchProjectsPage(targetPage = pagination.page, searchTerm = search) {
+  async function fetchProjectsPage(
+    targetPage = pagination.page,
+    searchTerm = search,
+  ) {
     try {
       setRefreshing(true);
       setError("");

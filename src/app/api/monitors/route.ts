@@ -90,7 +90,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: parsed.error.issues[0]?.message || "Invalid monitor payload.",
+          message:
+            parsed.error.issues[0]?.message || "Invalid monitor payload.",
         },
         { status: 400 },
       );
@@ -119,7 +120,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    
     const project = await Project.findById(projectId);
 
     if (!project) {
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
           success: false,
           message: "Project not found.",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -136,9 +136,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "Forbidden: You do not have permission to add monitors to this project.",
+          message:
+            "Forbidden: You do not have permission to add monitors to this project.",
         },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -148,11 +149,10 @@ export async function POST(request: NextRequest) {
           success: false,
           message: "Cannot add a monitor to an inactive project.",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    
     const monitor = await Monitor.create({
       projectId: new mongoose.Types.ObjectId(projectId),
       name: monitorName,
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
         message: "Monitor created successfully.",
         data: monitor,
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error("CREATE MONITOR ERROR:", error);
@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
           success: false,
           message: error.message,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
         success: false,
         message: "Failed to create monitor.",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

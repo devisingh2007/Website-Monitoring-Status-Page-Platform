@@ -1,6 +1,7 @@
 import "server-only";
 import mongoose, { Schema, Model, Types } from "mongoose";
-export type IncidentStatus ="investigating"|"identified"|"monitoring"| "resolved";
+export type IncidentStatus =
+  "investigating" | "identified" | "monitoring" | "resolved";
 export type IncidentSeverity = "minor" | "major" | "critical";
 export interface IncidentLook {
   monitorId: Types.ObjectId;

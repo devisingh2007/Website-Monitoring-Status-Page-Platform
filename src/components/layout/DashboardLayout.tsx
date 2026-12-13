@@ -44,8 +44,7 @@ export default function DashboardLayout({
       <div className="hidden lg:block">
         {renderSidebar({
           collapsed: desktopSidebarCollapsed,
-          onToggle: () =>
-            setDesktopSidebarCollapsed((collapsed) => !collapsed),
+          onToggle: () => setDesktopSidebarCollapsed((collapsed) => !collapsed),
         })}
       </div>
 

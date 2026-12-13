@@ -5,7 +5,8 @@ import MonitorDetailsClient from "@/components/monitors/MonitorDetailsClient";
 
 export const metadata: Metadata = {
   title: "Monitor Details",
-  description: "Inspect real-time uptime, response latency, and recent checks for a monitor.",
+  description:
+    "Inspect real-time uptime, response latency, and recent checks for a monitor.",
 };
 import { requirePageUser } from "@/lib/auth/guards";
 import { getMonitorCheckResults } from "@/lib/queries/check-results";
@@ -17,10 +18,7 @@ async function MonitorDetailsContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([
-    requirePageUser("client"),
-    params,
-  ]);
+  const [user, { id }] = await Promise.all([requirePageUser("client"), params]);
 
   const detailResult = await getMonitorDetails(user, id);
   if (!detailResult.ok) {

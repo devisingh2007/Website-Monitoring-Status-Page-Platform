@@ -43,14 +43,18 @@ export default function HistoryClient({
   initialFilters,
   hideHeader = false,
 }: HistoryClientProps) {
-  const [checks, setChecks] = useState<HistoryCheckEntry[]>(initialHistory.data);
+  const [checks, setChecks] = useState<HistoryCheckEntry[]>(
+    initialHistory.data,
+  );
   const [monitors, setMonitors] = useState<HistoryMonitorOption[]>(
     initialHistory.monitors,
   );
   const [page, setPage] = useState(
     initialFilters?.page ?? initialHistory.pagination.page ?? 1,
   );
-  const [monitorId, setMonitorId] = useState(initialFilters?.monitorId ?? "all");
+  const [monitorId, setMonitorId] = useState(
+    initialFilters?.monitorId ?? "all",
+  );
   const [status, setStatus] = useState<"all" | CheckHistoryStatus>(
     initialFilters?.status ?? "all",
   );

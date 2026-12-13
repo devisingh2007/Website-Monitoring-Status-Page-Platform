@@ -18,7 +18,6 @@ const cached: MongooseCache = globalThis.mongooseCache ?? {
 
 globalThis.mongooseCache = cached;
 
-
 async function connectDB(): Promise<typeof mongoose> {
   const mongoUri = getServerEnv().MONGODB_URI;
 

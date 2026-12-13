@@ -20,8 +20,7 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-
-export async function GET(_request: Request,{ params }: RouteContext) {
+export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const auth = await requireAuth();
     if (!auth.ok) {
@@ -34,7 +33,7 @@ export async function GET(_request: Request,{ params }: RouteContext) {
     if (!result.ok) {
       return NextResponse.json(
         { success: false, message: result.message },
-        { status: result.status }
+        { status: result.status },
       );
     }
 
@@ -43,7 +42,7 @@ export async function GET(_request: Request,{ params }: RouteContext) {
         success: true,
         data: result.data,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     unstable_rethrow(error);
@@ -51,13 +50,12 @@ export async function GET(_request: Request,{ params }: RouteContext) {
 
     return NextResponse.json(
       { success: false, message: "Failed to fetch monitor" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
-
-export async function PATCH(request: Request,{ params }: RouteContext) {
+export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     const csrfError = enforceSameOrigin(request);
     if (csrfError) {
@@ -86,7 +84,7 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { success: false, message: "Invalid monitor ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -97,18 +95,14 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
     } catch {
       return NextResponse.json(
         { success: false, message: "Invalid JSON body" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body)
-    ) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { success: false, message: "Invalid request body" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -117,15 +111,18 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
     if (!monitor) {
       return NextResponse.json(
         { success: false, message: "Monitor not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
     const hasAccess = await canAccessProjectById(auth.user, monitor.projectId);
     if (!hasAccess) {
       return NextResponse.json(
-        { success: false, message: "Forbidden: You do not have permission to edit this monitor" },
-        { status: 403 }
+        {
+          success: false,
+          message: "Forbidden: You do not have permission to edit this monitor",
+        },
+        { status: 403 },
       );
     }
 
@@ -210,7 +207,7 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
         message: "Monitor updated successfully.",
         data: monitor,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     console.error("UPDATE MONITOR ERROR:", error);
@@ -218,13 +215,13 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
     if (error instanceof mongoose.Error.ValidationError) {
       return NextResponse.json(
         { success: false, message: error.message },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     return NextResponse.json(
       { success: false, message: "Failed to update monitor." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -233,7 +230,7 @@ export async function PATCH(request: Request,{ params }: RouteContext) {
 // DELETE MONITOR
 // ==========================================
 
-export async function DELETE(request: Request,{ params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
   try {
     const csrfError = enforceSameOrigin(request, {
       requireJsonContentType: false,
@@ -267,7 +264,7 @@ export async function DELETE(request: Request,{ params }: RouteContext) {
           success: false,
           message: "Invalid monitor ID",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -281,7 +278,7 @@ export async function DELETE(request: Request,{ params }: RouteContext) {
           success: false,
           message: "Monitor not found",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -293,9 +290,10 @@ export async function DELETE(request: Request,{ params }: RouteContext) {
       return NextResponse.json(
         {
           success: false,
-          message: "Forbidden: You do not have permission to delete this monitor",
+          message:
+            "Forbidden: You do not have permission to delete this monitor",
         },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -307,7 +305,11 @@ export async function DELETE(request: Request,{ params }: RouteContext) {
         throw new Error("MONITOR_NOT_FOUND");
       }
 
-      const incidents = await Incident.find({ monitorId: id }, null, sessionOption)
+      const incidents = await Incident.find(
+        { monitorId: id },
+        null,
+        sessionOption,
+      )
         .select("_id")
         .lean();
 
@@ -354,19 +356,16 @@ export async function DELETE(request: Request,{ params }: RouteContext) {
         message: "Monitor and related records deleted successfully.",
         data: deletedCounts,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "MONITOR_NOT_FOUND"
-    ) {
+    if (error instanceof Error && error.message === "MONITOR_NOT_FOUND") {
       return NextResponse.json(
         {
           success: false,
           message: "Monitor not found",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -377,7 +376,7 @@ export async function DELETE(request: Request,{ params }: RouteContext) {
         success: false,
         message: "Failed to delete monitor.",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

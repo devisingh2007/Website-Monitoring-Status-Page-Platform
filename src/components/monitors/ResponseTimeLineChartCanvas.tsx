@@ -41,11 +41,7 @@ export default function ResponseTimeLineChartCanvas({
         >
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
 
-          <XAxis
-            dataKey="time"
-            tick={{ fontSize: 11 }}
-            minTickGap={30}
-          />
+          <XAxis dataKey="time" tick={{ fontSize: 11 }} minTickGap={30} />
 
           <YAxis
             tick={{ fontSize: 11 }}
@@ -53,9 +49,7 @@ export default function ResponseTimeLineChartCanvas({
             tickFormatter={(value) => `${value} ms`}
           />
 
-          <Tooltip
-            formatter={(value) => [`${value} ms`, "Response Time"]}
-          />
+          <Tooltip formatter={(value) => [`${value} ms`, "Response Time"]} />
 
           <Line
             type="monotone"

@@ -29,10 +29,7 @@ export async function POST(request: Request) {
 
     if (payload?.sub) {
       await connectDB();
-      await User.updateOne(
-        { _id: payload.sub },
-        { $inc: { tokenVersion: 1 } },
-      );
+      await User.updateOne({ _id: payload.sub }, { $inc: { tokenVersion: 1 } });
     }
   } catch (error) {
     // Logout must stay idempotent and always clear the client cookie even if

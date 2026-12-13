@@ -23,12 +23,7 @@ import type {
   ProjectDetailsResponse,
   ProjectMonitor,
 } from "@/types/project";
-
-const PROJECT_CREATED_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
+import { formatDate } from "@/lib/format";
 
 interface ProjectStats {
   total: number;
@@ -122,9 +117,7 @@ export default function ProjectDetailsClient({
       <div className="rounded-xl border border-red-200 bg-white p-8 text-center">
         <AlertTriangle className="mx-auto mb-3 text-red-500" size={30} />
 
-        <h2 className="font-semibold text-slate-900">
-          Unable to load project
-        </h2>
+        <h2 className="font-semibold text-slate-900">Unable to load project</h2>
 
         <p className="mt-2 text-sm text-slate-500">
           {error || "Project not found"}
@@ -269,10 +262,7 @@ export default function ProjectDetailsClient({
         <div className="mt-5 flex flex-wrap gap-5 border-t border-slate-100 pt-4 text-xs text-slate-500">
           <span>Project ID: {project._id}</span>
 
-          <span>
-            Created:{" "}
-            {PROJECT_CREATED_FORMATTER.format(new Date(project.createdAt))}
-          </span>
+          <span>Created: {formatDate(project.createdAt)}</span>
         </div>
       </section>
 

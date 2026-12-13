@@ -50,7 +50,9 @@ export default function UptimeAnalytics({
   );
   const [loading, setLoading] = useState(() => !initialAnalytics);
   const [error, setError] = useState("");
-  const [requestKey, setRequestKey] = useState(() => (initialAnalytics ? 0 : 1));
+  const [requestKey, setRequestKey] = useState(() =>
+    initialAnalytics ? 0 : 1,
+  );
   const effectiveRequestKey = requestKey + refreshTrigger;
 
   useEffect(() => {
@@ -73,9 +75,7 @@ export default function UptimeAnalytics({
         const result = (await response.json()) as MonitorAnalyticsApiResponse;
 
         if (!response.ok || !result.success || !result.data) {
-          throw new Error(
-            result.message || "Failed to load uptime analytics.",
-          );
+          throw new Error(result.message || "Failed to load uptime analytics.");
         }
 
         setAnalyticsData(result.data);
@@ -84,9 +84,7 @@ export default function UptimeAnalytics({
           return;
         }
 
-        setError(
-          err instanceof Error ? err.message : "Something went wrong.",
-        );
+        setError(err instanceof Error ? err.message : "Something went wrong.");
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -164,21 +162,20 @@ export default function UptimeAnalytics({
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >
-          <RefreshCw
-            size={15}
-            className={loading ? "animate-spin" : ""}
-          />
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           Refresh
         </button>
       </div>
 
       {/* Time Filter */}
       <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-4">
-        {([
-          { label: "Last 24 Hours", value: "24h" },
-          { label: "Last 7 Days", value: "7d" },
-          { label: "Last 30 Days", value: "30d" },
-        ] as const).map((option) => (
+        {(
+          [
+            { label: "Last 24 Hours", value: "24h" },
+            { label: "Last 7 Days", value: "7d" },
+            { label: "Last 30 Days", value: "30d" },
+          ] as const
+        ).map((option) => (
           <button
             key={option.value}
             type="button"
@@ -284,9 +281,7 @@ export default function UptimeAnalytics({
               {/* Uptime Details */}
               <div className="space-y-5">
                 <div>
-                  <p className="text-sm text-slate-500">
-                    Uptime Percentage
-                  </p>
+                  <p className="text-sm text-slate-500">Uptime Percentage</p>
 
                   <p className="mt-2 text-3xl font-bold text-emerald-600">
                     {analytics.uptime.toFixed(2)}%

@@ -136,9 +136,7 @@ export async function getAdminProjectsData({
           .lean()
       : Promise.resolve(null),
     selectedOwnerId
-      ? User.findById(selectedOwnerId)
-          .select("name email role isActive")
-          .lean()
+      ? User.findById(selectedOwnerId).select("name email role isActive").lean()
       : Promise.resolve(null),
   ]);
 

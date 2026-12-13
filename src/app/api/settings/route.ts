@@ -64,7 +64,8 @@ const updateSettingsSchema = z
       .number()
       .int()
       .refine(
-        (value) => (ALLOWED_RETENTION_DAYS as readonly number[]).includes(value),
+        (value) =>
+          (ALLOWED_RETENTION_DAYS as readonly number[]).includes(value),
         "Retention period must be 7, 14, 30, 60, or 90 days.",
       )
       .optional(),

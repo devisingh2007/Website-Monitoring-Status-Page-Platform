@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { Activity, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import AnalyticsShell from "@/components/analytics/AnalyticsShell";
 import { formatBucketTime } from "@/components/analytics/formatters";
+import { formatNumber } from "@/lib/format";
 import {
   type AnalyticsInitialState,
   useAnalyticsData,
@@ -110,7 +111,7 @@ export default function AnalyticsAvailabilityClient(
                 </div>
               </div>
               <p className="mt-4 text-3xl font-bold text-slate-900">
-                {summary.totalChecks.toLocaleString("en-IN")}
+                {formatNumber(summary.totalChecks)}
               </p>
               <Link
                 href="/history"
@@ -130,7 +131,7 @@ export default function AnalyticsAvailabilityClient(
                 </div>
               </div>
               <p className="mt-4 text-3xl font-bold text-emerald-600">
-                {summary.successfulChecks.toLocaleString("en-IN")}
+                {formatNumber(summary.successfulChecks)}
               </p>
               <p className="mt-1.5 text-xs text-slate-500">
                 {summary.uptimePercentage !== null
@@ -149,7 +150,7 @@ export default function AnalyticsAvailabilityClient(
                 </div>
               </div>
               <p className="mt-4 text-3xl font-bold text-red-600">
-                {summary.failedChecks.toLocaleString("en-IN")}
+                {formatNumber(summary.failedChecks)}
               </p>
               <p className="mt-1.5 text-xs text-slate-500">
                 {summary.downtimePercentage !== null
@@ -179,7 +180,9 @@ export default function AnalyticsAvailabilityClient(
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="font-semibold text-slate-900">Pass / Fail Split</h2>
+              <h2 className="font-semibold text-slate-900">
+                Pass / Fail Split
+              </h2>
               <p className="mt-1 text-xs text-slate-500">
                 Overall distribution in selected period
               </p>

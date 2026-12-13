@@ -20,7 +20,11 @@ const ANALYTICS_TABS = [
   { label: "Overview", href: "/analytics", icon: BarChart3 },
   { label: "Uptime Reports", href: "/analytics/uptime", icon: CheckCircle2 },
   { label: "Response Time", href: "/analytics/response-time", icon: Gauge },
-  { label: "Availability History", href: "/analytics/availability", icon: Activity },
+  {
+    label: "Availability History",
+    href: "/analytics/availability",
+    icon: Activity,
+  },
 ];
 
 const RANGE_OPTIONS: Array<{ label: string; value: AnalyticsRange }> = [

@@ -91,7 +91,8 @@ function escapeRegex(value: string): string {
 
 function normalizePaginationParams(options?: ProjectsListOptions) {
   const parsedPage = Number(options?.page);
-  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+  const page =
+    Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
 
   const parsedLimit = Number(options?.limit);
   const limit =
@@ -99,7 +100,9 @@ function normalizePaginationParams(options?: ProjectsListOptions) {
       ? Math.min(Math.floor(parsedLimit), MAX_PROJECTS_LIMIT)
       : DEFAULT_PROJECTS_LIMIT;
 
-  const search = options?.search?.trim() ? options.search.trim().slice(0, 100) : "";
+  const search = options?.search?.trim()
+    ? options.search.trim().slice(0, 100)
+    : "";
 
   return { page, limit, search };
 }

@@ -5,7 +5,8 @@ import LinkButton from "@/components/ui/LinkButton";
 
 export const metadata: Metadata = {
   title: "Incidents",
-  description: "Track and resolve service incidents across monitored endpoints.",
+  description:
+    "Track and resolve service incidents across monitored endpoints.",
 };
 import IncidentsClient from "@/components/incidents/IncidentsClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -35,7 +36,10 @@ async function IncidentsContent({
     searchParams,
   ]);
 
-  const page = Math.max(1, Number(firstParam(resolvedSearchParams.page) || 1) || 1);
+  const page = Math.max(
+    1,
+    Number(firstParam(resolvedSearchParams.page) || 1) || 1,
+  );
   const status = firstParam(resolvedSearchParams.status) || "";
   const severity = firstParam(resolvedSearchParams.severity) || "";
 

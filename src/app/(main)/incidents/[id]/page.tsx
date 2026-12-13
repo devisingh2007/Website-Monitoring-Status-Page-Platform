@@ -5,7 +5,8 @@ import { RefreshCw } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Incident Details",
-  description: "Review incident status, severity, and resolution timeline updates.",
+  description:
+    "Review incident status, severity, and resolution timeline updates.",
 };
 import IncidentDetailsClient from "@/components/incidents/IncidentDetailsClient";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -16,10 +17,7 @@ async function IncidentDetailsContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [user, { id }] = await Promise.all([
-    requirePageUser("client"),
-    params,
-  ]);
+  const [user, { id }] = await Promise.all([requirePageUser("client"), params]);
   const result = await getIncidentDetails(user, id, true);
 
   if (!result.ok) {

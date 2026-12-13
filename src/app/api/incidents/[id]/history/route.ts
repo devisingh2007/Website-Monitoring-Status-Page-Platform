@@ -157,7 +157,8 @@ export async function POST(request: Request, { params }: RouteContext) {
         return NextResponse.json(
           {
             success: false,
-            message: "Forbidden: You do not have permission to update this incident",
+            message:
+              "Forbidden: You do not have permission to update this incident",
           },
           { status: 403 },
         );

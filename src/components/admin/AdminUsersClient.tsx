@@ -442,7 +442,9 @@ export default function AdminUsersClient({
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-500">{row.email}</div>
+                        <div className="text-xs text-slate-500">
+                          {row.email}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5 align-top">

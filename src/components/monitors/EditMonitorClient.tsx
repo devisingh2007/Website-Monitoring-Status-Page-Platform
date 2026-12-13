@@ -3,7 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, Globe, Loader2, Monitor, Save } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Globe,
+  Loader2,
+  Monitor,
+  Save,
+} from "lucide-react";
 import type { SerializedMonitorItem } from "@/lib/queries/monitors";
 import { updateMonitorSchema } from "@/lib/validation/monitors";
 
@@ -38,8 +45,8 @@ export default function EditMonitorClient({
   );
   const [interval, setInterval] = useState(initialMonitor?.interval ?? 300);
   const [timeout, setTimeoutValue] = useState(initialMonitor?.timeout ?? 10000);
-  const [expectedStatusCodes, setExpectedStatusCodes] = useState(() =>
-    initialMonitor?.expectedStatusCodes.join(", ") ?? "200",
+  const [expectedStatusCodes, setExpectedStatusCodes] = useState(
+    () => initialMonitor?.expectedStatusCodes.join(", ") ?? "200",
   );
   const [enabled, setEnabled] = useState(initialMonitor?.enabled ?? true);
 
@@ -113,9 +120,7 @@ export default function EditMonitorClient({
       <div className="rounded-xl border border-red-200 bg-white p-8 text-center">
         <AlertCircle className="mx-auto mb-3 text-red-500" size={30} />
 
-        <h2 className="font-semibold text-slate-900">
-          Unable to load monitor
-        </h2>
+        <h2 className="font-semibold text-slate-900">Unable to load monitor</h2>
 
         <p className="mt-2 text-sm text-slate-500">
           {error || "Monitor not found"}

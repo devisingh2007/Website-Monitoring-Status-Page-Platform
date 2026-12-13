@@ -6,9 +6,9 @@ import Monitor from "@/models/Monitor";
 import Project from "@/models/Project";
 import type { UserRole } from "@/models/User";
 
-export function getProjectScopeFilter(
-  user: AuthenticatedUser,
-): { userId?: Types.ObjectId } {
+export function getProjectScopeFilter(user: AuthenticatedUser): {
+  userId?: Types.ObjectId;
+} {
   if (user.role === "admin") {
     return {};
   }

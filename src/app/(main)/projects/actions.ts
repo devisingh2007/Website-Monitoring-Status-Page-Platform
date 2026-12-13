@@ -4,11 +4,7 @@ import mongoose from "mongoose";
 import { redirect } from "next/navigation";
 import { requirePageUser } from "@/lib/auth/guards";
 import { isDuplicateKeyError } from "@/lib/auth/route-helpers";
-import {
-  CACHE_TAGS,
-  updateCacheTags,
-  userProjectsTag,
-} from "@/lib/cache-tags";
+import { CACHE_TAGS, updateCacheTags, userProjectsTag } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import {
   createProjectSchema,

@@ -100,7 +100,9 @@ export default function LoginClient({
       router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Something went wrong during login.",
+        err instanceof Error
+          ? err.message
+          : "Something went wrong during login.",
       );
     } finally {
       setSubmitting(false);

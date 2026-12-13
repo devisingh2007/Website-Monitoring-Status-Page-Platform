@@ -1,11 +1,10 @@
-
 import "server-only";
 import mongoose, { Model, Schema, Types } from "mongoose";
 
 export interface IncidentHistoryLook {
   incidentId: Types.ObjectId;
   message: string;
-  status?: "investigating"| "identified"| "monitoring"| "resolved"| null;
+  status?: "investigating" | "identified" | "monitoring" | "resolved" | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,19 +27,14 @@ const IncidentHistorySchema = new Schema<IncidentHistoryLook>(
 
     status: {
       type: String,
-      enum: [
-        "investigating",
-        "identified",
-        "monitoring",
-        "resolved",
-      ],
+      enum: ["investigating", "identified", "monitoring", "resolved"],
       default: null,
     },
   },
   {
     timestamps: true,
     versionKey: false,
-  }
+  },
 );
 
 IncidentHistorySchema.index({
@@ -50,9 +44,6 @@ IncidentHistorySchema.index({
 
 const IncidentHistory: Model<IncidentHistoryLook> =
   mongoose.models.IncidentHistory ||
-  mongoose.model<IncidentHistoryLook>(
-    "IncidentHistory",
-    IncidentHistorySchema
-  );
+  mongoose.model<IncidentHistoryLook>("IncidentHistory", IncidentHistorySchema);
 
 export default IncidentHistory;

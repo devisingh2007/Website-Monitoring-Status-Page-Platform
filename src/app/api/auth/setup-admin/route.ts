@@ -120,7 +120,10 @@ export async function POST(request: Request) {
       );
     }
 
-    if (configuredSecret && !safeCompareSecrets(setupSecret, configuredSecret)) {
+    if (
+      configuredSecret &&
+      !safeCompareSecrets(setupSecret, configuredSecret)
+    ) {
       return NextResponse.json(
         { success: false, message: "Invalid admin setup secret" },
         { status: 401, headers: NO_STORE_HEADERS },

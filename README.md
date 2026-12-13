@@ -1,7 +1,5 @@
 # Complete Pages List
 
-
-
 ## B. Main Dashboard
 
 - [ ] **Dashboard** — `/dashboard` — Overall monitoring overview
@@ -71,6 +69,7 @@
 - [ ] **Billing** — `/settings/billing` — Subscription management
 
 ---
+
 ## A. Authentication Pages
 
 - [ ] **Login** — `/login` — User login

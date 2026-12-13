@@ -1,4 +1,3 @@
-
 export interface MonitorInfo {
   _id: string;
   name: string;

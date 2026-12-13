@@ -259,9 +259,7 @@ export default function NewMonitorClient({
             >
               <Monitor size={21} />
               <p className="mt-2 text-sm font-semibold">API</p>
-              <p className="mt-1 text-xs opacity-75">
-                Monitor an API endpoint
-              </p>
+              <p className="mt-1 text-xs opacity-75">Monitor an API endpoint</p>
             </button>
           </div>
         </div>
@@ -338,9 +336,7 @@ export default function NewMonitorClient({
 
           <button
             type="submit"
-            disabled={
-              submitting || initialProjects.length === 0 || !projectId
-            }
+            disabled={submitting || initialProjects.length === 0 || !projectId}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (

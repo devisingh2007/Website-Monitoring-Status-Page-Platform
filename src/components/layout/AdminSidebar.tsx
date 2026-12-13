@@ -154,7 +154,9 @@ export default function AdminSidebar({
                     name={item.name}
                     exact={item.exact}
                     collapsed={collapsed}
-                    icon={<Icon size={19} strokeWidth={1.8} className="shrink-0" />}
+                    icon={
+                      <Icon size={19} strokeWidth={1.8} className="shrink-0" />
+                    }
                   />
                 );
               })}

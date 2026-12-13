@@ -1,16 +1,13 @@
-
 import "server-only";
 import http from "node:http";
 import https from "node:https";
 import { validateMonitorTarget } from "./validateUrl";
-
 
 export type HttpMethod = "GET" | "HEAD" | "POST";
 
 export const HEALTH_CHECK_NETWORK_RETRIES = 1;
 export const HEALTH_CHECK_RETRY_BACKOFF_MS = 350;
 const MIN_RETRY_TIMEOUT_MS = 500;
-
 
 export interface HealthCheckResult {
   status: "success" | "failure";
@@ -34,16 +31,14 @@ function requestWithPinnedIp(
   pinnedIp: string,
   family: 4 | 6,
   method: HttpMethod,
-  timeout: number
+  timeout: number,
 ): Promise<{ statusCode: number; locationHeader?: string }> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const isHttps = targetUrl.protocol === "https:";
     const client = isHttps ? https : http;
 
-    const port = targetUrl.port
-      ? Number(targetUrl.port)
-      : isHttps ? 443 : 80;
+    const port = targetUrl.port ? Number(targetUrl.port) : isHttps ? 443 : 80;
 
     const request = client.request(
       {
@@ -77,7 +72,7 @@ function requestWithPinnedIp(
         response.destroy();
         request.destroy();
         resolve(result);
-      }
+      },
     );
 
     request.on("timeout", () => {
@@ -95,8 +90,6 @@ function requestWithPinnedIp(
     request.end();
   });
 }
-
-
 
 async function performSingleHealthCheckAttempt({
   url,
@@ -234,7 +227,10 @@ export async function performHealthCheck({
       break;
     }
 
-    const delayMs = Math.min(retryBackoffMs, remainingBeforeWait - MIN_RETRY_TIMEOUT_MS);
+    const delayMs = Math.min(
+      retryBackoffMs,
+      remainingBeforeWait - MIN_RETRY_TIMEOUT_MS,
+    );
     if (delayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }

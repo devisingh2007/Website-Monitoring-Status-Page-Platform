@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { Activity, Gauge, TrendingDown, TrendingUp } from "lucide-react";
 import AnalyticsShell from "@/components/analytics/AnalyticsShell";
 import { formatBucketTime } from "@/components/analytics/formatters";
+import { formatNumber } from "@/lib/format";
 import {
   type AnalyticsInitialState,
   useAnalyticsData,
@@ -22,8 +23,7 @@ const LatencyTrendLineChartCanvas = dynamic(
 );
 
 const LatencyComparisonBarChartCanvas = dynamic(
-  () =>
-    import("@/components/analytics/charts/LatencyComparisonBarChartCanvas"),
+  () => import("@/components/analytics/charts/LatencyComparisonBarChartCanvas"),
   {
     ssr: false,
     loading: () => (
@@ -132,8 +132,8 @@ export default function AnalyticsResponseTimeClient(
                   : "N/A"}
               </p>
               <p className="mt-1.5 text-xs text-slate-500">
-                Across {summary.successfulChecks.toLocaleString("en-IN")}{" "}
-                successful checks
+                Across {formatNumber(summary.successfulChecks)} successful
+                checks
               </p>
             </div>
 

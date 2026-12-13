@@ -130,7 +130,8 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
-        source: "/:path(.*\\.[0-9a-f]{8,}\\.(?:png|jpg|jpeg|webp|avif|svg|ico|woff2?))",
+        source:
+          "/:path(.*\\.[0-9a-f]{8,}\\.(?:png|jpg|jpeg|webp|avif|svg|ico|woff2?))",
         headers: [
           {
             key: "Cache-Control",
@@ -158,7 +159,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-    experimental: {
+  experimental: {
     agentFeedback: true,
     turbopackRustReactCompiler: true,
     turbopackGc: true,

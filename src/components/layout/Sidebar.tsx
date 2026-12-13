@@ -34,9 +34,7 @@ const navigation = [
   },
   {
     title: "ACCOUNT",
-    items: [
-      { name: "Account & Security", href: "/profile", icon: UserCog },
-    ],
+    items: [{ name: "Account & Security", href: "/profile", icon: UserCog }],
   },
 ];
 
@@ -52,9 +50,13 @@ export default function Sidebar({
   incidentBadge,
 }: SidebarProps) {
   return (
-    <aside className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[min(280px,85vw)] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ${collapsed ? "lg:w-20" : "lg:w-70"}`}>
+    <aside
+      className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[min(280px,85vw)] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ${collapsed ? "lg:w-20" : "lg:w-70"}`}
+    >
       {/* Logo */}
-      <div className={`flex h-17.5 shrink-0 items-center border-b border-slate-200 ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}>
+      <div
+        className={`flex h-17.5 shrink-0 items-center border-b border-slate-200 ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}
+      >
         <Link
           href="/dashboard"
           title={collapsed ? "ArgusSiteSentinel" : undefined}
@@ -71,7 +73,9 @@ export default function Sidebar({
             />
           </div>
 
-          <span className={`truncate text-[17px] font-bold tracking-tight text-slate-900 ${collapsed ? "lg:hidden" : ""}`}>
+          <span
+            className={`truncate text-[17px] font-bold tracking-tight text-slate-900 ${collapsed ? "lg:hidden" : ""}`}
+          >
             ArgusSiteSentinel
           </span>
         </Link>
@@ -91,10 +95,14 @@ export default function Sidebar({
       </div>
 
       {/* Navigation */}
-      <nav className={`min-h-0 flex-1 space-y-7 overflow-y-auto py-6 ${collapsed ? "px-2" : "px-4.25"}`}>
+      <nav
+        className={`min-h-0 flex-1 space-y-7 overflow-y-auto py-6 ${collapsed ? "px-2" : "px-4.25"}`}
+      >
         {navigation.map((group) => (
           <div key={group.title}>
-            <p className={`mb-3 px-3 text-[11px] font-semibold tracking-wider text-slate-400 ${collapsed ? "lg:hidden" : ""}`}>
+            <p
+              className={`mb-3 px-3 text-[11px] font-semibold tracking-wider text-slate-400 ${collapsed ? "lg:hidden" : ""}`}
+            >
               {group.title}
             </p>
 
@@ -107,8 +115,12 @@ export default function Sidebar({
                     href={item.href}
                     name={item.name}
                     collapsed={collapsed}
-                    icon={<Icon size={19} strokeWidth={1.8} className="shrink-0" />}
-                    badge={item.name === "Incidents" ? incidentBadge : undefined}
+                    icon={
+                      <Icon size={19} strokeWidth={1.8} className="shrink-0" />
+                    }
+                    badge={
+                      item.name === "Incidents" ? incidentBadge : undefined
+                    }
                   />
                 );
               })}
@@ -118,7 +130,9 @@ export default function Sidebar({
       </nav>
 
       {/* Bottom Brand Card */}
-      <div className={`shrink-0 border-t border-slate-200 p-4.25 ${collapsed ? "lg:hidden" : ""}`}>
+      <div
+        className={`shrink-0 border-t border-slate-200 p-4.25 ${collapsed ? "lg:hidden" : ""}`}
+      >
         <div className="rounded-xl bg-slate-50 p-3">
           <p className="text-xs font-semibold text-slate-800">
             ArgusSiteSentinel

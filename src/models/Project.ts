@@ -35,7 +35,7 @@ const ProjectSchema = new Schema<projectlook>(
       required: [true, "Project slug required"],
       trim: true,
       lowercase: true,
-      unique:true,
+      unique: true,
     },
     isActive: {
       type: Boolean,

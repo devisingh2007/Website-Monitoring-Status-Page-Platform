@@ -1,4 +1,4 @@
-export const DEFAULT_LOCALE = "en-IN";
+export const DEFAULT_LOCALE = process.env.NEXT_PUBLIC_LOCALE || "en-IN";
 
 const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
@@ -65,6 +65,61 @@ export function formatDateTimeSeconds(
   }).format(parsed);
 }
 
+export function formatDateTimeShort(
+  input: string | number | Date,
+  locale = DEFAULT_LOCALE,
+): string {
+  const parsed = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(parsed.getTime())) return String(input);
+
+  return getCachedDateTimeFormat(locale, "dateTimeShort", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(parsed);
+}
+
+export function formatMediumDateTime(
+  input: string | number | Date,
+  locale = DEFAULT_LOCALE,
+): string {
+  const parsed = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(parsed.getTime())) return String(input);
+
+  return getCachedDateTimeFormat(locale, "mediumDateTime", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(parsed);
+}
+
+export function formatShortDateHour(
+  input: string | number | Date,
+  locale = DEFAULT_LOCALE,
+): string {
+  const parsed = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(parsed.getTime())) return String(input);
+
+  return getCachedDateTimeFormat(locale, "shortDateHour", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+  }).format(parsed);
+}
+
+export function formatShortDate(
+  input: string | number | Date,
+  locale = DEFAULT_LOCALE,
+): string {
+  const parsed = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(parsed.getTime())) return String(input);
+
+  return getCachedDateTimeFormat(locale, "shortDate", {
+    day: "2-digit",
+    month: "short",
+  }).format(parsed);
+}
+
 export function formatShortTime(
   input: string | number | Date,
   locale = DEFAULT_LOCALE,
@@ -78,9 +133,26 @@ export function formatShortTime(
   }).format(parsed);
 }
 
-export function formatNumber(
-  value: number,
+export function formatFullTime(
+  input: string | number | Date,
   locale = DEFAULT_LOCALE,
+  timeZone?: string,
 ): string {
+  const parsed = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(parsed.getTime())) return String(input);
+
+  return getCachedDateTimeFormat(
+    locale,
+    timeZone ? `fullTime:${timeZone}` : "fullTime",
+    {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      ...(timeZone ? { timeZone } : {}),
+    },
+  ).format(parsed);
+}
+
+export function formatNumber(value: number, locale = DEFAULT_LOCALE): string {
   return value.toLocaleString(locale);
 }

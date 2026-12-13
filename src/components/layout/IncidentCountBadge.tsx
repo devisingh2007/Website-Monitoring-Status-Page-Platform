@@ -16,10 +16,13 @@ export default function IncidentCountBadge({
 
   const refreshOpenIncidentCount = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/incidents?status=open&countOnly=true", {
-        cache: "no-store",
-        signal,
-      });
+      const response = await fetch(
+        "/api/incidents?status=open&countOnly=true",
+        {
+          cache: "no-store",
+          signal,
+        },
+      );
       const result = await response.json();
       if (response.ok && result.success) {
         setOpenIncidentCount(result.pagination?.total ?? 0);

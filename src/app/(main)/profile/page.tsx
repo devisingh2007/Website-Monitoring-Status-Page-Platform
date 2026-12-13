@@ -5,7 +5,8 @@ import ProfilePageContent from "@/components/auth/ProfilePageContent";
 
 export const metadata: Metadata = {
   title: "Account & Security",
-  description: "Manage your personal profile information and update your password.",
+  description:
+    "Manage your personal profile information and update your password.",
 };
 
 export default function ProfilePage() {

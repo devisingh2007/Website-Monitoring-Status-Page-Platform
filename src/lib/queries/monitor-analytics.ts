@@ -17,11 +17,13 @@ export const MONITOR_ANALYTICS_RANGE_HOURS: Record<
   "30d": 24 * 30,
 };
 
-const SERIES_BUCKET_MS: Record<Exclude<MonitorAnalyticsRange, "24h">, number> =
-  {
-    "7d": 60 * 60 * 1000,
-    "30d": 6 * 60 * 60 * 1000,
-  };
+const SERIES_BUCKET_MS: Record<
+  Exclude<MonitorAnalyticsRange, "24h">,
+  number
+> = {
+  "7d": 60 * 60 * 1000,
+  "30d": 6 * 60 * 60 * 1000,
+};
 
 export function isMonitorAnalyticsRange(
   value: string,

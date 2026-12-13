@@ -49,9 +49,6 @@ export async function GET(request: Request) {
   }
 }
 
-
-
-
 export async function POST(request: Request) {
   try {
     if (!verifyCronHeaderSecret(request)) {
@@ -112,18 +109,17 @@ export async function POST(request: Request) {
         message: "Check result created successfully",
         data: checkResult,
       },
-      { status: 201 }
+      { status: 201 },
     );
-
   } catch (error) {
     console.error("POST Check Result Error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: "Failed to create check result"
+        message: "Failed to create check result",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -223,9 +223,7 @@ export default function WorkspaceSettingsPanel({
       applyLoadedSettings(result);
       setSuccessMessage("Application settings saved successfully.");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save settings.",
-      );
+      setError(err instanceof Error ? err.message : "Failed to save settings.");
     } finally {
       setSaving(false);
     }
@@ -287,7 +285,11 @@ export default function WorkspaceSettingsPanel({
       )}
 
       {error && (
-        <ErrorBanner message={error} onRetry={handleReload} retryLabel="Retry" />
+        <ErrorBanner
+          message={error}
+          onRetry={handleReload}
+          retryLabel="Retry"
+        />
       )}
 
       {successMessage && (
@@ -320,7 +322,10 @@ export default function WorkspaceSettingsPanel({
             onThresholdChange={setThresholdInput}
           />
 
-          <SettingsAlertsMaintenanceSection form={form} onFormChange={setForm} />
+          <SettingsAlertsMaintenanceSection
+            form={form}
+            onFormChange={setForm}
+          />
 
           <SettingsSystemOverviewSection systemStatus={systemStatus} />
 

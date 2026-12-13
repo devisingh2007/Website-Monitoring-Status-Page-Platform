@@ -3,17 +3,20 @@ import { z } from "zod";
 import { AUTH_SECRET_MIN_LENGTH } from "@/lib/auth/auth-env";
 
 const optionalTrimmedString = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
   z.string().trim().optional(),
 );
 
 const optionalUrlSchema = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
   z.string().trim().url("Must be a valid URL").optional(),
 );
 
 const trustedProxyHopsSchema = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
   z.coerce
     .number()
     .int("TRUSTED_PROXY_HOPS must be an integer")
@@ -70,7 +73,8 @@ export function getServerEnv(): ServerEnv {
     CRON_SECRET: process.env.CRON_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     ADMIN_SETUP_SECRET: process.env.ADMIN_SETUP_SECRET,
-    NEXT_PUBLIC_WEB_VITALS_ENDPOINT: process.env.NEXT_PUBLIC_WEB_VITALS_ENDPOINT,
+    NEXT_PUBLIC_WEB_VITALS_ENDPOINT:
+      process.env.NEXT_PUBLIC_WEB_VITALS_ENDPOINT,
     TRUSTED_PROXY_HOPS: process.env.TRUSTED_PROXY_HOPS,
     SENTRY_DSN: process.env.SENTRY_DSN,
     OBSERVABILITY_INGEST_URL: process.env.OBSERVABILITY_INGEST_URL,

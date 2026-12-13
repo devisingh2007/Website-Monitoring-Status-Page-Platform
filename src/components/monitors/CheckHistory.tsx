@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -13,15 +12,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
-
-const CHECK_HISTORY_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+import { formatDateTimeSeconds } from "@/lib/format";
 
 export interface MonitorCheckResult {
   _id: string;
@@ -126,7 +117,7 @@ export default function CheckHistory({
     const parsed = new Date(date);
     return Number.isNaN(parsed.getTime())
       ? date
-      : CHECK_HISTORY_DATE_FORMATTER.format(parsed);
+      : formatDateTimeSeconds(parsed);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -161,9 +152,7 @@ export default function CheckHistory({
           <div className="flex items-center gap-2">
             <Activity size={19} className="text-blue-600" />
 
-            <h2 className="text-lg font-bold text-slate-900">
-              Check History
-            </h2>
+            <h2 className="text-lg font-bold text-slate-900">Check History</h2>
           </div>
 
           <p className="mt-1 text-sm text-slate-500">
@@ -177,10 +166,7 @@ export default function CheckHistory({
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >
-          <RefreshCw
-            size={15}
-            className={loading ? "animate-spin" : ""}
-          />
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           Refresh
         </button>
       </div>
@@ -216,9 +202,7 @@ export default function CheckHistory({
         <div className="flex min-h-52 flex-col items-center justify-center px-5 text-center">
           <Activity size={32} className="mb-3 text-slate-300" />
 
-          <h3 className="font-semibold text-slate-800">
-            No check history yet
-          </h3>
+          <h3 className="font-semibold text-slate-800">No check history yet</h3>
 
           <p className="mt-1 text-sm text-slate-500">
             Check results will appear here once monitoring starts.
@@ -235,15 +219,9 @@ export default function CheckHistory({
                 <tr>
                   <th className="px-5 py-4 font-semibold">Status</th>
                   <th className="px-5 py-4 font-semibold">HTTP Code</th>
-                  <th className="px-5 py-4 font-semibold">
-                    Response Time
-                  </th>
-                  <th className="px-5 py-4 font-semibold">
-                    Checked At
-                  </th>
-                  <th className="px-5 py-4 font-semibold">
-                    Error Message
-                  </th>
+                  <th className="px-5 py-4 font-semibold">Response Time</th>
+                  <th className="px-5 py-4 font-semibold">Checked At</th>
+                  <th className="px-5 py-4 font-semibold">Error Message</th>
                 </tr>
               </thead>
 
@@ -298,12 +276,11 @@ export default function CheckHistory({
           {/* Pagination */}
           <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500">
-              Showing{" "}
-              {(pagination.page - 1) * pagination.limit + 1}
+              Showing {(pagination.page - 1) * pagination.limit + 1}
               {" - "}
               {Math.min(
                 pagination.page * pagination.limit,
-                pagination.total
+                pagination.total,
               )}{" "}
               of {pagination.total} checks
             </p>
@@ -326,9 +303,7 @@ export default function CheckHistory({
               <button
                 type="button"
                 onClick={() => handlePageChange(pagination.page + 1)}
-                disabled={
-                  pagination.page >= pagination.totalPages || loading
-                }
+                disabled={pagination.page >= pagination.totalPages || loading}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next

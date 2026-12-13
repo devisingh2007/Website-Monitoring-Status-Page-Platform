@@ -95,8 +95,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const { name: trimmedName, slug: normalizedSlug, description: trimmedDescription } =
-      parsed.data;
+    const {
+      name: trimmedName,
+      slug: normalizedSlug,
+      description: trimmedDescription,
+    } = parsed.data;
 
     await connectDB();
 

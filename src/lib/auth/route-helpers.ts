@@ -1,10 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  getSessionCookieOptions,
-  signSessionToken,
-} from "@/lib/auth/session";
+import { getSessionCookieOptions, signSessionToken } from "@/lib/auth/session";
 import type { UserRole } from "@/models/User";
 
 export const emailFieldSchema = z
@@ -28,7 +25,9 @@ export interface SessionUserRecord {
 
 export async function parseJsonRequest(
   request: Request,
-): Promise<{ ok: true; data: unknown } | { ok: false; response: NextResponse }> {
+): Promise<
+  { ok: true; data: unknown } | { ok: false; response: NextResponse }
+> {
   try {
     const data: unknown = await request.json();
     return { ok: true, data };
@@ -52,7 +51,9 @@ export function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
-export function createRateLimitResponse(retryAfterSeconds: number): NextResponse {
+export function createRateLimitResponse(
+  retryAfterSeconds: number,
+): NextResponse {
   return NextResponse.json(
     {
       success: false,

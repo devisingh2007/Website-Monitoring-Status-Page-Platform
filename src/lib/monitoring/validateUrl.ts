@@ -1,4 +1,3 @@
-
 import "server-only";
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
@@ -16,9 +15,7 @@ export interface ValidatedTarget {
   normalizedUrl?: string;
 }
 
-function isPublicUnicastIp(
-  rawIp: string
-): { safe: boolean; family?: 4 | 6 } {
+function isPublicUnicastIp(rawIp: string): { safe: boolean; family?: 4 | 6 } {
   try {
     let parsed = ipaddr.parse(rawIp);
 
@@ -61,7 +58,7 @@ async function lookupWithTimeout(hostname: string) {
 }
 
 export async function validateMonitorTarget(
-  input: string
+  input: string,
 ): Promise<ValidatedTarget> {
   try {
     const trimmed = input.trim();
@@ -119,9 +116,7 @@ export async function validateMonitorTarget(
 
     const addresses = ipaddr.isValid(hostname)
       ? [hostname]
-      : (
-          await lookupWithTimeout(hostname)
-        ).map((record) => record.address);
+      : (await lookupWithTimeout(hostname)).map((record) => record.address);
 
     if (addresses.length === 0) {
       return {

@@ -107,7 +107,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
             name: project.name,
             slug: project.slug,
             isActive: project.isActive,
-            monitorCount: monitorCountByProject.get(project._id.toString()) ?? 0,
+            monitorCount:
+              monitorCountByProject.get(project._id.toString()) ?? 0,
             createdAt: project.createdAt,
           })),
         },
@@ -209,9 +210,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     await connectDB();
 
-    const targetUser = await User.findById(id)
-      .select("role isActive")
-      .lean();
+    const targetUser = await User.findById(id).select("role isActive").lean();
 
     if (!targetUser) {
       return NextResponse.json(
@@ -222,8 +221,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     const nextRole = role ?? targetUser.role;
     const nextIsActive = isActive ?? targetUser.isActive;
-    const wasActiveAdmin =
-      targetUser.role === "admin" && targetUser.isActive;
+    const wasActiveAdmin = targetUser.role === "admin" && targetUser.isActive;
     const staysActiveAdmin = nextRole === "admin" && nextIsActive;
 
     if (wasActiveAdmin && !staysActiveAdmin) {
@@ -358,9 +356,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
 
     await connectDB();
 
-    const targetUser = await User.findById(id)
-      .select("role isActive")
-      .lean();
+    const targetUser = await User.findById(id).select("role isActive").lean();
 
     if (!targetUser) {
       return NextResponse.json(
@@ -380,7 +376,11 @@ export async function DELETE(request: Request, { params }: RouteContext) {
       Project.countDocuments({ userId: id }),
     ]);
 
-    if (targetUser.role === "admin" && targetUser.isActive && otherActiveAdmins === 0) {
+    if (
+      targetUser.role === "admin" &&
+      targetUser.isActive &&
+      otherActiveAdmins === 0
+    ) {
       return NextResponse.json(
         {
           success: false,

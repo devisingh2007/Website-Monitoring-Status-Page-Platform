@@ -22,9 +22,7 @@ interface AdminMonitorsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function AdminMonitorsContent({
-  searchParams,
-}: AdminMonitorsPageProps) {
+async function AdminMonitorsContent({ searchParams }: AdminMonitorsPageProps) {
   const [, resolvedParams] = await Promise.all([
     requirePageUser("admin"),
     searchParams,

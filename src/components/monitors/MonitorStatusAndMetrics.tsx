@@ -53,7 +53,9 @@ export default function MonitorStatusAndMetrics({
             </p>
 
             <div className="mt-3 flex items-center gap-3">
-              <div className={`rounded-xl p-3 ${getStatusStyle(monitor.status)}`}>
+              <div
+                className={`rounded-xl p-3 ${getStatusStyle(monitor.status)}`}
+              >
                 {getStatusIcon(monitor.status)}
               </div>
 
@@ -63,7 +65,9 @@ export default function MonitorStatusAndMetrics({
                 </h2>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  {monitor.enabled ? "Monitor is enabled" : "Monitor is disabled"}
+                  {monitor.enabled
+                    ? "Monitor is enabled"
+                    : "Monitor is disabled"}
                 </p>
               </div>
             </div>

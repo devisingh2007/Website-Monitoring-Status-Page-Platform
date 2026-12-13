@@ -13,14 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import type { AdminOverviewData } from "@/lib/queries/admin";
-
-const ADMIN_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+import { formatDateTime } from "@/lib/format";
 
 function formatAdminDate(value: string | null): string {
   if (!value) {
@@ -32,7 +25,7 @@ function formatAdminDate(value: string | null): string {
     return "Unknown";
   }
 
-  return ADMIN_DATE_TIME_FORMATTER.format(parsed);
+  return formatDateTime(parsed);
 }
 
 interface AdminOverviewClientProps {
@@ -163,10 +156,7 @@ export default function AdminOverviewClient({
           {data.projects.unassigned > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
               <div className="flex items-center gap-2.5">
-                <AlertTriangle
-                  size={18}
-                  className="shrink-0 text-amber-600"
-                />
+                <AlertTriangle size={18} className="shrink-0 text-amber-600" />
                 <span>
                   <span className="font-semibold">
                     {data.projects.unassigned}
@@ -246,7 +236,8 @@ export default function AdminOverviewClient({
             {data.projects.total}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {data.projects.active} active · {data.projects.unassigned} unassigned
+            {data.projects.active} active · {data.projects.unassigned}{" "}
+            unassigned
           </p>
         </Link>
 
@@ -350,7 +341,8 @@ export default function AdminOverviewClient({
               <dd className="text-right text-slate-700">
                 {data.system.cronLockActive ? (
                   <span className="font-medium text-blue-700">
-                    Locked until {formatAdminDate(data.system.cronLockExpiresAt)}
+                    Locked until{" "}
+                    {formatAdminDate(data.system.cronLockExpiresAt)}
                   </span>
                 ) : (
                   <span className="text-slate-500">Idle</span>
@@ -422,7 +414,9 @@ export default function AdminOverviewClient({
                       {account.isActive ? "Active" : "Disabled"}
                     </span>
                     <span className="hidden text-xs text-slate-400 sm:inline">
-                      {formatAdminDate(account.lastLoginAt ?? account.createdAt)}
+                      {formatAdminDate(
+                        account.lastLoginAt ?? account.createdAt,
+                      )}
                     </span>
                   </div>
                 </div>

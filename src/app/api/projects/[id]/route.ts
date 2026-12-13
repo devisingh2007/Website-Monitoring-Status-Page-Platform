@@ -113,7 +113,8 @@ export async function DELETE(request: Request, { params }: RouteContext) {
       return NextResponse.json(
         {
           success: false,
-          message: "Forbidden: You do not have permission to delete this project",
+          message:
+            "Forbidden: You do not have permission to delete this project",
         },
         { status: 403 },
       );

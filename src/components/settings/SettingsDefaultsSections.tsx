@@ -1,7 +1,10 @@
 "use client";
 
 import { Clock3, Globe } from "lucide-react";
-import type { SupportedTimezone, WorkspaceSettings } from "@/lib/settings-types";
+import type {
+  SupportedTimezone,
+  WorkspaceSettings,
+} from "@/lib/settings-types";
 
 const INTERVAL_OPTIONS = [
   { label: "5 minutes", value: 300 },
