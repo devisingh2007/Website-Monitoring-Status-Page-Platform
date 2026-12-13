@@ -5,13 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toggleMonitorEnabledAction } from "@/app/(main)/monitors/actions";
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  Clock,
   ExternalLink,
-  FolderKanban,
   Loader2,
   Monitor,
   PauseCircle,
@@ -19,7 +16,6 @@ import {
   Play,
   PlayCircle,
   RefreshCw,
-  Timer,
   Trash2,
   X,
 } from "lucide-react";
@@ -27,69 +23,13 @@ import CheckHistory, {
   type CheckHistoryPagination,
   type MonitorCheckResult,
 } from "@/components/monitors/CheckHistory";
+import DeleteMonitorModal from "@/components/monitors/DeleteMonitorModal";
+import MonitorConfigAndProject from "@/components/monitors/MonitorConfigAndProject";
+import MonitorStatusAndMetrics from "@/components/monitors/MonitorStatusAndMetrics";
 import ResponseTimeChart from "@/components/monitors/ResponseTimeChart";
 import UptimeAnalytics from "@/components/monitors/UptimeAnalytics";
-import Modal from "@/components/ui/Modal";
 import type { MonitorAnalyticsPayload } from "@/lib/monitor-analytics-types";
-import type {
-  SerializedMonitorItem,
-  SerializedMonitorProject,
-} from "@/lib/queries/monitors";
-
-type MonitorStatus = "operational" | "down" | "paused";
-
-const MONITOR_DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
-function formatMonitorDate(value: string | null | undefined) {
-  if (!value) return "—";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : MONITOR_DETAIL_DATE_FORMATTER.format(parsed);
-}
-
-function getProjectName(projectId: SerializedMonitorProject | string) {
-  return typeof projectId === "object"
-    ? projectId?.name ?? "Unknown Project"
-    : "Project information unavailable";
-}
-
-function getProjectId(projectId: SerializedMonitorProject | string) {
-  return typeof projectId === "object" ? projectId?._id : projectId;
-}
-
-function getStatusStyle(status: MonitorStatus) {
-  switch (status) {
-    case "operational":
-      return "bg-emerald-50 text-emerald-700";
-
-    case "down":
-      return "bg-red-50 text-red-700";
-
-    case "paused":
-      return "bg-amber-50 text-amber-700";
-  }
-}
-
-function getStatusIcon(status: MonitorStatus) {
-  switch (status) {
-    case "operational":
-      return <CheckCircle2 size={22} />;
-
-    case "down":
-      return <AlertTriangle size={22} />;
-
-    case "paused":
-      return <PauseCircle size={22} />;
-  }
-}
+import type { SerializedMonitorItem } from "@/lib/queries/monitors";
 
 interface MonitorDetailsClientProps {
   monitorId: string;
@@ -294,11 +234,13 @@ export default function MonitorDetailsClient({
   if (error || !optimisticMonitor) {
     return (
       <div className="rounded-xl border border-red-200 bg-white p-8 text-center">
-        <AlertTriangle className="mx-auto mb-3 text-red-500" size={30} />
+        <AlertTriangle
+          className="mx-auto mb-3 text-red-500"
+          size={30}
+          aria-hidden="true"
+        />
 
-        <h2 className="font-semibold text-slate-900">
-          Unable to load monitor
-        </h2>
+        <h2 className="font-semibold text-slate-900">Unable to load monitor</h2>
 
         <p className="mt-2 text-sm text-slate-500">
           {error || "Monitor not found"}
@@ -326,47 +268,22 @@ export default function MonitorDetailsClient({
   }
 
   const activeMonitor = optimisticMonitor;
-  const projectId = getProjectId(activeMonitor.projectId);
-
-  const configuration = [
-    {
-      label: "Monitor Type",
-      value: activeMonitor.type.toUpperCase(),
-    },
-    {
-      label: "Check Interval",
-      value: `${activeMonitor.interval / 60} minutes`,
-    },
-    {
-      label: "Request Timeout",
-      value: `${activeMonitor.timeout / 1000} seconds`,
-    },
-    {
-      label: "Failure Count",
-      value: String(activeMonitor.failureCount),
-    },
-    {
-      label: "Monitoring Enabled",
-      value: activeMonitor.enabled ? "Yes" : "No",
-    },
-  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-      {/* Header */}
       <div>
         <Link
           href="/monitors"
           className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-600"
         >
-          <ArrowLeft size={17} />
+          <ArrowLeft size={17} aria-hidden="true" />
           Back to Monitors
         </Link>
 
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex min-w-0 items-center gap-3">
             <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-              <Monitor size={27} />
+              <Monitor size={27} aria-hidden="true" />
             </div>
 
             <div className="min-w-0">
@@ -381,7 +298,11 @@ export default function MonitorDetailsClient({
                 className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-sm text-slate-500 hover:text-blue-600"
               >
                 <span className="truncate">{activeMonitor.url}</span>
-                <ExternalLink size={13} className="shrink-0" />
+                <ExternalLink
+                  size={13}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
               </a>
             </div>
           </div>
@@ -423,9 +344,17 @@ export default function MonitorDetailsClient({
                   aria-hidden="true"
                 />
               ) : activeMonitor.enabled ? (
-                <PauseCircle size={16} className="text-amber-600" aria-hidden="true" />
+                <PauseCircle
+                  size={16}
+                  className="text-amber-600"
+                  aria-hidden="true"
+                />
               ) : (
-                <PlayCircle size={16} className="text-emerald-600" aria-hidden="true" />
+                <PlayCircle
+                  size={16}
+                  className="text-emerald-600"
+                  aria-hidden="true"
+                />
               )}
               {activeMonitor.enabled ? "Pause" : "Resume"}
             </button>
@@ -480,9 +409,17 @@ export default function MonitorDetailsClient({
         >
           <div className="flex items-center gap-2.5">
             {actionFeedback.type === "success" ? (
-              <CheckCircle2 size={18} className="shrink-0" />
+              <CheckCircle2
+                size={18}
+                className="shrink-0"
+                aria-hidden="true"
+              />
             ) : (
-              <AlertTriangle size={18} className="shrink-0" />
+              <AlertTriangle
+                size={18}
+                className="shrink-0"
+                aria-hidden="true"
+              />
             )}
             <span>{actionFeedback.message}</span>
           </div>
@@ -492,316 +429,42 @@ export default function MonitorDetailsClient({
             onClick={() => setActionFeedback(null)}
             className="rounded p-1 hover:bg-black/5"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* Current Status */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-sm font-medium text-slate-500">
-              Current Monitor Status
-            </p>
+      <MonitorStatusAndMetrics monitor={activeMonitor} />
 
-            <div className="mt-3 flex items-center gap-3">
-              <div
-                className={`rounded-xl p-3 ${getStatusStyle(activeMonitor.status)}`}
-              >
-                {getStatusIcon(activeMonitor.status)}
-              </div>
-
-              <div>
-                <h2 className="text-xl font-bold capitalize text-slate-900">
-                  {activeMonitor.status}
-                </h2>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  {activeMonitor.enabled
-                    ? "Monitor is enabled"
-                    : "Monitor is disabled"}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <span
-            className={`inline-flex w-fit items-center rounded-full px-4 py-2 text-sm font-semibold capitalize ${getStatusStyle(
-              activeMonitor.status,
-            )}`}
-          >
-            {activeMonitor.status}
-          </span>
-        </div>
-      </section>
-
-      {/* Performance Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-500">
-              Response Time
-            </p>
-            <Activity className="text-blue-600" size={21} />
-          </div>
-
-          <p className="mt-4 text-3xl font-bold text-slate-900">
-            {activeMonitor.lastResponseTime !== null
-              ? `${activeMonitor.lastResponseTime} ms`
-              : "N/A"}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-500">Last Checked</p>
-            <Clock className="text-blue-600" size={21} />
-          </div>
-
-          <p className="mt-4 text-lg font-bold text-slate-900">
-            {activeMonitor.lastCheckedAt
-              ? formatMonitorDate(activeMonitor.lastCheckedAt)
-              : "Not checked yet"}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-500">
-              Next Scheduled Check
-            </p>
-            <Timer className="text-blue-600" size={21} />
-          </div>
-
-          <p className="mt-4 text-lg font-bold text-slate-900">
-            {activeMonitor.enabled
-              ? formatMonitorDate(activeMonitor.nextCheckAt)
-              : "Disabled"}
-          </p>
-        </div>
-      </section>
-
-      {/* Response Time Analytics */}
       <ResponseTimeChart
         monitorId={activeMonitor._id}
         initialAnalytics={initialAnalytics}
         refreshTrigger={checkRefreshTrigger}
       />
 
-      {/* Uptime Analytics */}
       <UptimeAnalytics
         monitorId={activeMonitor._id}
         initialAnalytics={initialAnalytics}
         refreshTrigger={checkRefreshTrigger}
       />
 
-      {/* Monitor Configuration */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <div className="flex items-center gap-2">
-          <Monitor size={20} className="text-blue-600" />
-
-          <h2 className="font-semibold text-slate-900">
-            Monitor Configuration
-          </h2>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {configuration.map((item) => (
-            <div
-              key={item.label}
-              className="border-b border-slate-100 pb-4"
-            >
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                {item.label}
-              </p>
-
-              <p className="mt-2 text-sm font-semibold text-slate-800">
-                {item.value}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Expected Status Codes */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 size={20} className="text-blue-600" />
-
-          <h2 className="font-semibold text-slate-900">
-            Expected HTTP Status Codes
-          </h2>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {activeMonitor.expectedStatusCodes.map((code) => (
-            <span
-              key={code}
-              className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700"
-            >
-              {code}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* Associated Project */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <div className="flex items-center gap-2">
-          <FolderKanban size={20} className="text-blue-600" />
-
-          <h2 className="font-semibold text-slate-900">
-            Associated Project
-          </h2>
-        </div>
-
-        <div className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-semibold text-slate-900">
-              {getProjectName(activeMonitor.projectId)}
-            </p>
-
-            {typeof activeMonitor.projectId === "object" && (
-              <p className="mt-1 text-sm text-slate-500">
-                {activeMonitor.projectId.slug}
-              </p>
-            )}
-          </div>
-
-          {projectId && (
-            <Link
-              href={`/projects/${projectId}`}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
-            >
-              View Project
-              <ExternalLink size={14} />
-            </Link>
-          )}
-        </div>
-      </section>
-
-      <CheckHistory
-        monitorId={activeMonitor._id}
-        initialData={initialHistory}
-        refreshTrigger={checkRefreshTrigger}
-      />
-
-      {/* Timestamps */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <h2 className="font-semibold text-slate-900">Record Information</h2>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-slate-400">Created At</p>
-            <p className="mt-1 text-sm text-slate-700">
-              {formatMonitorDate(activeMonitor.createdAt)}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-slate-400">Last Updated</p>
-            <p className="mt-1 text-sm text-slate-700">
-              {formatMonitorDate(activeMonitor.updatedAt)}
-            </p>
-          </div>
-        </div>
-      </section>
+      <MonitorConfigAndProject monitor={activeMonitor}>
+        <CheckHistory
+          monitorId={activeMonitor._id}
+          initialData={initialHistory}
+          refreshTrigger={checkRefreshTrigger}
+        />
+      </MonitorConfigAndProject>
 
       {deleteDialogOpen && (
-        <Modal
+        <DeleteMonitorModal
+          monitorName={activeMonitor.name}
+          monitorUrl={activeMonitor.url}
+          deleting={deleting}
+          deleteError={deleteError}
           onClose={() => setDeleteDialogOpen(false)}
-          titleId="delete-monitor-dialog-title"
-          zIndexClassName="z-[100]"
-          closeDisabled={deleting}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-red-50 p-3 text-red-600">
-                <Trash2 size={22} aria-hidden="true" />
-              </div>
-
-              <h2
-                id="delete-monitor-dialog-title"
-                className="text-lg font-bold text-slate-900"
-              >
-                Delete Monitor?
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={() => setDeleteDialogOpen(false)}
-              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
-              aria-label="Close dialog"
-            >
-              <X size={19} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="mt-5 rounded-lg border border-red-100 bg-red-50 p-4">
-            <p className="text-sm text-red-800">
-              You are about to permanently delete:
-            </p>
-
-            <p className="mt-2 font-semibold text-red-900">
-              {activeMonitor.name}
-            </p>
-
-            <p className="mt-1 break-all text-xs text-red-700">
-              {activeMonitor.url}
-            </p>
-          </div>
-
-          <p className="mt-4 text-sm leading-6 text-slate-600">
-            All associated check results, incidents and incident histories
-            will also be permanently deleted.
-          </p>
-
-          {deleteError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-            >
-              {deleteError}
-            </div>
-          )}
-
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={() => setDeleteDialogOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleDeleteMonitor()}
-              disabled={deleting}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-            >
-              {deleting ? (
-                <>
-                  <Loader2
-                    size={16}
-                    className="animate-spin motion-reduce:animate-none"
-                    aria-hidden="true"
-                  />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 size={16} aria-hidden="true" />
-                  Delete Permanently
-                </>
-              )}
-            </button>
-          </div>
-        </Modal>
+          onConfirm={() => void handleDeleteMonitor()}
+        />
       )}
     </div>
   );
