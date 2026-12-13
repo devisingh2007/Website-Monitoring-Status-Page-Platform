@@ -12,7 +12,12 @@ export const CACHE_TAGS = {
   dashboard: "dashboard",
   analytics: "analytics",
   monitorAnalytics: "monitor-analytics",
+  statusPages: "status-pages",
 } as const;
+
+export function statusPageTag(slug: string): string {
+  return `status-page-${slug}`;
+}
 
 export function monitorTag(monitorId: string): string {
   return `monitor-${monitorId}`;

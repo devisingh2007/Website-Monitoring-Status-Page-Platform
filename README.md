@@ -61,24 +61,27 @@ All server-side variables are validated at startup in [`src/lib/env.ts`](src/lib
 | `NEXT_PUBLIC_WEB_VITALS_ENDPOINT` | No       | Optional browser Web Vitals endpoint                                            |
 | `SENTRY_DSN`                      | No       | Optional Sentry DSN for `onRequestError` & Web Vitals forwarding (PII-scrubbed) |
 | `OBSERVABILITY_INGEST_URL`        | No       | Optional OTLP/JSON error & vitals ingestion webhook                             |
-| `RESEND_API_KEY`                  | No       | Optional Resend API key for incident alert delivery                             |
+| `RESEND_API_KEY`                  | No       | Optional Resend API key for incident alert and password reset emails            |
+| `EMAIL_FROM`                      | No       | Optional verified sender header for Resend emails                               |
 | `ANALYZE`                         | No       | Set to `true` via `npm run analyze` to inspect bundle sizes                     |
 
 ## Available Scripts
 
-| Script                 | Purpose                                                                |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`          | Start Next.js development server                                       |
-| `npm run build`        | Build production output (`output: "standalone"`)                       |
-| `npm run analyze`      | Build with Webpack + `@next/bundle-analyzer` (`ANALYZE=true`)          |
-| `npm run start`        | Start Next.js server                                                   |
-| `npm run lint`         | Run ESLint (`next/core-web-vitals`, `next/typescript`, Prettier rules) |
-| `npm run typecheck`    | Run `next typegen && tsc --noEmit`                                     |
-| `npm run test`         | Run Vitest unit & Testing Library component suite                      |
-| `npm run test:e2e`     | Run Playwright E2E + Axe accessibility checks against standalone build |
-| `npm run check`        | Run `lint`, `typecheck`, and `test` sequentially                       |
-| `npm run format`       | Format repository files with Prettier                                  |
-| `npm run format:check` | Verify Prettier formatting without modifying files                     |
+| Script                    | Purpose                                                                |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`             | Start Next.js development server                                       |
+| `npm run build`           | Build production output (`output: "standalone"`)                       |
+| `npm run analyze`         | Build with Webpack + `@next/bundle-analyzer` (`ANALYZE=true`)          |
+| `npm run start`           | Start Next.js server                                                   |
+| `npm run lint`            | Run ESLint (`next/core-web-vitals`, `next/typescript`, Prettier rules) |
+| `npm run typecheck`       | Run `next typegen && tsc --noEmit`                                     |
+| `npm run test`            | Run Vitest unit & Testing Library component suite                      |
+| `npm run test:e2e`        | Run Playwright E2E + Axe accessibility checks against standalone build |
+| `npm run check`           | Run `lint`, `typecheck`, and `test` sequentially                       |
+| `npm run format`          | Format repository files with Prettier                                  |
+| `npm run format:check`    | Verify Prettier formatting without modifying files                     |
+| `npm run db:migrate`      | Run pending versioned database migrations against `MONGODB_URI`        |
+| `npm run db:sync-indexes` | Explicitly synchronize Mongoose schema indexes in production           |
 
 ## Testing
 
@@ -113,32 +116,24 @@ docker run -p 3000:3000 --env-file .env.production argus-site-sentinel
 
 Container health checks poll `GET /api/health/db`, which caches connectivity checks briefly, enforces IP rate limits, and returns `{ status }` without internal diagnostics.
 
-### Scheduled Monitoring Cron
+### Scheduled Monitoring & Retention Cron
 
-Trigger `GET` or `POST /api/cron/monitor-check` every 1–5 minutes with:
+Trigger `GET` or `POST /api/cron/monitor-check` every 1–5 minutes and `GET` or `POST /api/cron/cleanup` daily with:
 
 ```http
 Authorization: Bearer <CRON_SECRET>
 ```
 
-A distributed lock (`CronLock`) prevents overlapping runs across serverless invocations.
+Distributed locks (`CronLock`) prevent overlapping runs across serverless invocations. `/api/cron/cleanup` deletes expired `CheckResult` records older than workspace `retentionDays` in bounded batches and logs deleted counts. In production, run versioned migrations and index synchronization during deploys (`npm run db:migrate` and `npm run db:sync-indexes`) instead of relying on runtime `autoIndex`.
 
-## Security Notes
+## Implemented Features & Roadmap
 
-- **SSRF Defense:** Monitor target URLs are validated both at write time (`POST /api/monitors`, `PATCH /api/monitors/[id]`) and prior to outbound probes, blocking loopback, private RFC1918, link-local metadata, non-HTTP(S) schemes, and DNS rebinding.
-- **CSRF & Cookies:** Session tokens use `httpOnly`, `sameSite: "lax"`, `secure` (in production) cookies signed via HMAC-SHA256, paired with `Origin`/`Sec-Fetch-Site`/`Referer` and JSON `Content-Type` verification on mutations (`src/lib/security/same-origin.ts`).
-- **Session Revocation & Refresh:** Logging out increments `tokenVersion` server-side to invalidate sessions everywhere, and middleware (`src/proxy.ts`) performs sliding cookie refresh past half-life.
-- **Headers & Static CSP:** Security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, production `HSTS`, and static `Content-Security-Policy` preserving Partial Prerendering) are configured in `next.config.ts`.
-- **Rate Limiting:** Trusted-proxy client IP extraction (`x-vercel-forwarded-for` / `TRUSTED_PROXY_HOPS`) prevents `x-forwarded-for` spoofing on auth and mutation limiters.
+Core workspace capabilities include monitoring dashboards, analytics, incident management, opt-in public status pages (`/status/[slug]` with configurable `noindex`), self-service password reset (`/forgot-password`, `/reset-password` with single-use hashed expiring tokens), maintenance-mode alert suppression, and deduplicated email notifications (`RESEND_API_KEY` or logged no-op fallback).
 
-## Roadmap
+### Roadmap
 
-The following planned capabilities are documented separately from currently active functionality:
+The following planned capabilities remain outside the active feature set:
 
-- Automated check-result retention pruning & database migration CLI tooling
-- Workspace maintenance-mode incident/alert suppression
-- Email incident notification adapters (`RESEND_API_KEY` / SMTP)
-- Self-service password reset (`/forgot-password`, `/reset-password`) & email verification
-- Public opt-in status pages (`/status/[slug]`)
 - Webhook / Slack / Microsoft Teams notification channels and monitor groups
+- Email verification during client sign-up
 - Subscription billing and workspace tier management

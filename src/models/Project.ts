@@ -7,6 +7,8 @@ export interface projectlook {
   description?: string;
   slug: string;
   isActive: boolean;
+  publicStatusEnabled: boolean;
+  publicStatusNoIndex: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +43,14 @@ const ProjectSchema = new Schema<projectlook>(
       type: Boolean,
       default: true,
     },
+    publicStatusEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    publicStatusNoIndex: {
+      type: Boolean,
+      default: true,
+    },
   },
   {
     timestamps: true,
@@ -51,6 +61,7 @@ const ProjectSchema = new Schema<projectlook>(
 ProjectSchema.index({ userId: 1, createdAt: -1 });
 ProjectSchema.index({ createdAt: -1 });
 ProjectSchema.index({ isActive: 1, createdAt: -1 });
+ProjectSchema.index({ slug: 1, isActive: 1, publicStatusEnabled: 1 });
 
 const Project: Model<projectlook> =
   mongoose.models.Project ||

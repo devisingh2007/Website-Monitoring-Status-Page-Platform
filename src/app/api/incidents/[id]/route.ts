@@ -227,6 +227,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       CACHE_TAGS.dashboard,
       CACHE_TAGS.analytics,
       CACHE_TAGS.adminOverview,
+      CACHE_TAGS.statusPages,
     ]);
 
     return NextResponse.json(
@@ -335,6 +336,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
       CACHE_TAGS.dashboard,
       CACHE_TAGS.analytics,
       CACHE_TAGS.adminOverview,
+      CACHE_TAGS.statusPages,
     ]);
 
     return NextResponse.json(

@@ -36,6 +36,8 @@ export const createProjectSchema = z.object({
   name: projectNameSchema,
   slug: projectSlugSchema,
   description: projectDescriptionSchema.optional().default(""),
+  publicStatusEnabled: z.boolean().optional().default(false),
+  publicStatusNoIndex: z.boolean().optional().default(true),
 });
 
 export const updateProjectSchema = z
@@ -44,6 +46,8 @@ export const updateProjectSchema = z
     slug: projectSlugSchema.optional(),
     description: projectDescriptionSchema.optional(),
     isActive: z.boolean().optional(),
+    publicStatusEnabled: z.boolean().optional(),
+    publicStatusNoIndex: z.boolean().optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

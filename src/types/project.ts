@@ -4,6 +4,8 @@ export interface Project {
   description: string;
   slug: string;
   isActive: boolean;
+  publicStatusEnabled?: boolean;
+  publicStatusNoIndex?: boolean;
   createdAt: string;
   updatedAt: string;
 }

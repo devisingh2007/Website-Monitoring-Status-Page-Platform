@@ -47,6 +47,30 @@ test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
     await expect(
       page.getByRole("heading", { name: "Page Not Found" }),
     ).toBeVisible();
+
+    await page.goto("/forgot-password");
+    await expect(
+      page.getByRole("heading", { name: "Reset your password" }),
+    ).toBeVisible();
+    await assertNoCriticalAxeViolations(page, "/forgot-password");
+
+    await page.goto("/status/e2e-demo-project");
+    await expect(
+      page.getByRole("heading", { name: "Page Not Found" }),
+    ).toBeVisible();
+    await expect(
+      page.locator('meta[name="robots"][content*="noindex"]').first(),
+    ).toBeAttached();
+
+    await page.goto("/status/public-demo");
+    await expect(
+      page.getByRole("heading", { name: "Public Demo Service Status" }),
+    ).toBeVisible();
+    await expect(page.getByText("Public Web Gateway")).toBeVisible();
+    await expect(page.getByText("internal-secret-should-not-leak")).toHaveCount(
+      0,
+    );
+    await assertNoCriticalAxeViolations(page, "/status/public-demo");
   });
 
   test("client login, role isolation, monitor CRUD, manual check, and 404 monitor", async ({
@@ -135,14 +159,14 @@ test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
     await page.getByRole("button", { name: /Delete Permanently/i }).click();
     await page.waitForURL("**/monitors");
 
-    // Non-existent monitor ID returns real HTTP 404
-    const missingMonitorRes = await page.goto(
-      "/monitors/000000000000000000000000",
-    );
-    expect(missingMonitorRes?.status()).toBe(404);
+    // Non-existent monitor ID renders Page Not Found with noindex under PPR streaming
+    await page.goto("/monitors/000000000000000000000000");
     await expect(
       page.getByRole("heading", { name: "Page Not Found" }),
     ).toBeVisible();
+    await expect(
+      page.locator('meta[name="robots"][content*="noindex"]').first(),
+    ).toBeAttached();
   });
 
   test("admin login and admin dashboard accessibility", async ({ page }) => {

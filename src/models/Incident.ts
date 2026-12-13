@@ -12,6 +12,8 @@ export interface IncidentLook {
   isManual: boolean;
   startedAt: Date;
   resolvedAt?: Date | null;
+  downAlertSentAt?: Date | null;
+  recoveryAlertSentAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,6 +66,16 @@ const IncidentSchema = new Schema<IncidentLook>(
     },
 
     resolvedAt: {
+      type: Date,
+      default: null,
+    },
+
+    downAlertSentAt: {
+      type: Date,
+      default: null,
+    },
+
+    recoveryAlertSentAt: {
       type: Date,
       default: null,
     },

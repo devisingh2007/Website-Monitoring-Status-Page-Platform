@@ -47,6 +47,8 @@ function serializeProject(project: {
   description?: string;
   slug: string;
   isActive: boolean;
+  publicStatusEnabled?: boolean;
+  publicStatusNoIndex?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): SerializedProject {
@@ -57,6 +59,8 @@ function serializeProject(project: {
     description: project.description ?? "",
     slug: project.slug,
     isActive: project.isActive,
+    publicStatusEnabled: Boolean(project.publicStatusEnabled),
+    publicStatusNoIndex: project.publicStatusNoIndex ?? true,
     createdAt: new Date(project.createdAt).toISOString(),
     updatedAt: new Date(project.updatedAt).toISOString(),
   };

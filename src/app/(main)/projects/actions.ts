@@ -33,12 +33,16 @@ export async function createProjectAction(
   const rawName = String(formData.get("name") ?? "").trim();
   const rawSlug = String(formData.get("slug") ?? "").trim();
   const rawDescription = String(formData.get("description") ?? "").trim();
+  const rawPublicStatusEnabled = formData.get("publicStatusEnabled") === "on";
+  const rawPublicStatusNoIndex = formData.get("publicStatusNoIndex") !== "off";
   const fallbackSlug = normalizeProjectSlug(rawSlug || rawName);
 
   const fields = {
     name: rawName,
     slug: fallbackSlug,
     description: rawDescription,
+    publicStatusEnabled: rawPublicStatusEnabled,
+    publicStatusNoIndex: rawPublicStatusNoIndex,
   };
 
   const parsed = createProjectSchema.safeParse(fields);
@@ -49,7 +53,8 @@ export async function createProjectAction(
     };
   }
 
-  const { name, slug, description } = parsed.data;
+  const { name, slug, description, publicStatusEnabled, publicStatusNoIndex } =
+    parsed.data;
 
   try {
     await connectDB();
@@ -59,6 +64,8 @@ export async function createProjectAction(
       name,
       description,
       slug,
+      publicStatusEnabled,
+      publicStatusNoIndex,
     });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
@@ -84,6 +91,7 @@ export async function createProjectAction(
 
   updateCacheTags([
     CACHE_TAGS.projects,
+    CACHE_TAGS.statusPages,
     userProjectsTag(user.id),
     CACHE_TAGS.analytics,
     CACHE_TAGS.adminOverview,

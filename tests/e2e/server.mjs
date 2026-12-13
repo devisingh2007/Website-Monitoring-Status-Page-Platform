@@ -84,12 +84,46 @@ await db.collection("users").insertMany([
   },
 ]);
 
-await db.collection("projects").insertOne({
+const e2eProject = await db.collection("projects").insertOne({
   userId: clientId,
   name: "E2E Demo Project",
   description: "Seeded project for automated Playwright verification",
   slug: "e2e-demo-project",
   isActive: true,
+  publicStatusEnabled: false,
+  publicStatusNoIndex: true,
+  createdAt: now,
+  updatedAt: now,
+});
+void e2eProject;
+
+const publicProjectResult = await db.collection("projects").insertOne({
+  userId: clientId,
+  name: "Public Demo Service",
+  description: "Publicly opted-in service status page for E2E verification",
+  slug: "public-demo",
+  isActive: true,
+  publicStatusEnabled: true,
+  publicStatusNoIndex: true,
+  createdAt: now,
+  updatedAt: now,
+});
+
+await db.collection("monitors").insertOne({
+  projectId: publicProjectResult.insertedId,
+  name: "Public Web Gateway",
+  url: "https://internal-secret-should-not-leak.example.com/private",
+  type: "website",
+  interval: 300,
+  timeout: 10000,
+  expectedStatusCodes: [200],
+  status: "operational",
+  enabled: true,
+  failureCount: 0,
+  nextCheckAt: new Date(now.getTime() + 300_000),
+  lastCheckedAt: now,
+  lastResponseTime: 42,
+  lockedUntil: null,
   createdAt: now,
   updatedAt: now,
 });

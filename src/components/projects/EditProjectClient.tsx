@@ -26,6 +26,12 @@ export default function EditProjectClient({
     initialProject?.description ?? "",
   );
   const [isActive, setIsActive] = useState(initialProject?.isActive ?? true);
+  const [publicStatusEnabled, setPublicStatusEnabled] = useState(
+    initialProject?.publicStatusEnabled ?? false,
+  );
+  const [publicStatusNoIndex, setPublicStatusNoIndex] = useState(
+    initialProject?.publicStatusNoIndex ?? true,
+  );
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(initialError);
@@ -42,6 +48,8 @@ export default function EditProjectClient({
         slug,
         description,
         isActive,
+        publicStatusEnabled,
+        publicStatusNoIndex,
       });
       if (!parsed.success) {
         throw new Error(
@@ -166,6 +174,35 @@ export default function EditProjectClient({
             Project is active
           </span>
         </label>
+
+        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+          <label className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              checked={publicStatusEnabled}
+              onChange={(e) => setPublicStatusEnabled(e.target.checked)}
+              className="h-4 w-4 accent-blue-600"
+            />
+            <span className="text-sm font-medium text-gray-800">
+              Enable public read-only status page (
+              <code>/status/{slug || "project-slug"}</code>)
+            </span>
+          </label>
+
+          {publicStatusEnabled && (
+            <label className="ml-7 flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={publicStatusNoIndex}
+                onChange={(e) => setPublicStatusNoIndex(e.target.checked)}
+                className="h-4 w-4 accent-blue-600"
+              />
+              <span className="text-xs font-medium text-gray-600">
+                Set <code>noindex</code> on public status page
+              </span>
+            </label>
+          )}
+        </div>
 
         <div className="flex justify-end gap-3 border-t border-gray-100 pt-5">
           <Link

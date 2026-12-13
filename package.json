@@ -16,7 +16,9 @@
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm run test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:sync-indexes": "node --conditions=react-server scripts/sync-indexes.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

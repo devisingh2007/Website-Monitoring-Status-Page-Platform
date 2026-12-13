@@ -145,6 +145,19 @@ export default function NewProjectClient() {
         </p>
       </div>
 
+      {/* Public Status Opt-in */}
+      <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <input
+          type="checkbox"
+          name="publicStatusEnabled"
+          className="h-4 w-4 accent-blue-600"
+        />
+        <span className="text-sm font-medium text-slate-700">
+          Enable public read-only status page (
+          <code>/status/{slug || "slug"}</code>)
+        </span>
+      </label>
+
       {/* Error */}
       {state.error && (
         <div

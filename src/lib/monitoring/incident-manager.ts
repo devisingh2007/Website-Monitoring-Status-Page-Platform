@@ -4,6 +4,8 @@ import connectDB from "../db";
 import Incident, { type IncidentLook } from "@/models/Incident";
 import IncidentHistory from "@/models/IncidentHistory";
 import Monitor from "@/models/Monitor";
+import Settings, { SETTINGS_ID } from "@/models/Settings";
+import { sendIncidentAlertEmail } from "../notifications";
 import { runWithOptionalTransaction } from "../with-optional-transaction";
 
 interface IncidentManagerOptions {
@@ -19,6 +21,61 @@ export type MonitorIncidentAction =
 export interface MonitorIncidentResult {
   action: MonitorIncidentAction;
   incident: (IncidentLook & { _id: mongoose.Types.ObjectId }) | null;
+  maintenanceSuppressed?: boolean;
+}
+
+async function dispatchDeduplicatedIncidentAlert(options: {
+  action: MonitorIncidentAction;
+  incident: (IncidentLook & { _id: mongoose.Types.ObjectId }) | null;
+  monitorName: string;
+  errorMessage?: string | null;
+  settings: {
+    workspaceName?: string;
+    emailAlertsEnabled?: boolean;
+    alertEmail?: string;
+    notifyOnDown?: boolean;
+    notifyOnRecovery?: boolean;
+  } | null;
+}) {
+  const { action, incident, monitorName, errorMessage, settings } = options;
+  if (!incident || !settings?.emailAlertsEnabled || !settings.alertEmail) {
+    return;
+  }
+
+  const isDownEvent =
+    action === "incident_created" && settings.notifyOnDown !== false;
+  const isRecoveryEvent =
+    action === "incident_resolved" && settings.notifyOnRecovery !== false;
+
+  if (!isDownEvent && !isRecoveryEvent) {
+    return;
+  }
+
+  const field = isDownEvent ? "downAlertSentAt" : "recoveryAlertSentAt";
+  const claimed = await Incident.findOneAndUpdate(
+    { _id: incident._id, [field]: null },
+    { $set: { [field]: new Date() } },
+    { returnDocument: "after", projection: { _id: 1 } },
+  ).lean();
+
+  if (!claimed) {
+    return;
+  }
+
+  // Never block health checks or cron loop on outbound email delivery
+  void sendIncidentAlertEmail({
+    to: settings.alertEmail,
+    event: isDownEvent ? "down" : "recovery",
+    workspaceName: settings.workspaceName || "ArgusSiteSentinel",
+    monitorName,
+    incidentTitle: incident.title,
+    details:
+      errorMessage ||
+      incident.description ||
+      "Automatic health check threshold reached.",
+  }).catch((err) => {
+    console.error("[notifications] Unhandled incident alert error:", err);
+  });
 }
 
 export async function manageMonitorIncident({
@@ -29,14 +86,27 @@ export async function manageMonitorIncident({
 }: IncidentManagerOptions): Promise<MonitorIncidentResult> {
   await connectDB();
 
-  let action:
-    | "incident_created"
-    | "existing_incident"
-    | "incident_resolved"
-    | "no_action" = "no_action";
+  const settings = await Settings.findById(SETTINGS_ID)
+    .select(
+      "maintenanceMode workspaceName emailAlertsEnabled alertEmail notifyOnDown notifyOnRecovery",
+    )
+    .lean();
 
-  let resultIncident: (IncidentLook & { _id: mongoose.Types.ObjectId }) | null =
-    null;
+  if (settings?.maintenanceMode) {
+    return {
+      action: "no_action",
+      incident: null,
+      maintenanceSuppressed: true,
+    };
+  }
+
+  const state: {
+    action: MonitorIncidentAction;
+    incident: (IncidentLook & { _id: mongoose.Types.ObjectId }) | null;
+  } = {
+    action: "no_action",
+    incident: null,
+  };
 
   try {
     await runWithOptionalTransaction(async (session) => {
@@ -54,8 +124,8 @@ export async function manageMonitorIncident({
 
       if (monitorStatus === "down") {
         if (openIncident) {
-          action = "existing_incident";
-          resultIncident = openIncident.toObject();
+          state.action = "existing_incident";
+          state.incident = openIncident.toObject();
           return;
         }
 
@@ -100,8 +170,8 @@ export async function manageMonitorIncident({
           session ? { session } : undefined,
         );
 
-        action = "incident_created";
-        resultIncident = incident.toObject();
+        state.action = "incident_created";
+        state.incident = incident.toObject();
         return;
       }
 
@@ -122,14 +192,29 @@ export async function manageMonitorIncident({
           session ? { session } : undefined,
         );
 
-        action = "incident_resolved";
-        resultIncident = openIncident.toObject();
+        state.action = "incident_resolved";
+        state.incident = openIncident.toObject();
       }
     });
 
+    if (
+      (state.action === "incident_created" ||
+        state.action === "incident_resolved") &&
+      state.incident
+    ) {
+      await dispatchDeduplicatedIncidentAlert({
+        action: state.action,
+        incident: state.incident,
+        monitorName:
+          monitorName || state.incident.title.replace(/ is down$/, ""),
+        errorMessage,
+        settings,
+      });
+    }
+
     return {
-      action,
-      incident: resultIncident,
+      action: state.action,
+      incident: state.incident,
     };
   } catch (error) {
     const mongoError = error as {

@@ -51,6 +51,7 @@ export const serverEnvSchema = z.object({
   SENTRY_DSN: optionalUrlSchema,
   OBSERVABILITY_INGEST_URL: optionalUrlSchema,
   RESEND_API_KEY: optionalTrimmedString,
+  EMAIL_FROM: optionalTrimmedString,
   APP_ENV: optionalTrimmedString,
 });
 
@@ -79,6 +80,7 @@ export function getServerEnv(): ServerEnv {
     SENTRY_DSN: process.env.SENTRY_DSN,
     OBSERVABILITY_INGEST_URL: process.env.OBSERVABILITY_INGEST_URL,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
     APP_ENV: process.env.APP_ENV,
   });
 

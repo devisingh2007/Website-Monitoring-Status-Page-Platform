@@ -99,6 +99,8 @@ export async function POST(request: Request) {
       name: trimmedName,
       slug: normalizedSlug,
       description: trimmedDescription,
+      publicStatusEnabled,
+      publicStatusNoIndex,
     } = parsed.data;
 
     await connectDB();
@@ -108,10 +110,13 @@ export async function POST(request: Request) {
       name: trimmedName,
       description: trimmedDescription,
       slug: normalizedSlug,
+      publicStatusEnabled,
+      publicStatusNoIndex,
     });
 
     revalidateCacheTags([
       CACHE_TAGS.projects,
+      CACHE_TAGS.statusPages,
       userProjectsTag(auth.user.id),
       CACHE_TAGS.analytics,
       CACHE_TAGS.adminOverview,

@@ -173,6 +173,7 @@ async function handleCronMonitorCheck(request: Request) {
       CACHE_TAGS.dashboard,
       CACHE_TAGS.analytics,
       CACHE_TAGS.adminOverview,
+      CACHE_TAGS.statusPages,
     ]);
 
     let hasSuccess = false;

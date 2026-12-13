@@ -2,17 +2,17 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import CronLock from "@/models/CronLock";
 
-const LOCK_ID = "monitor-check";
+const DEFAULT_LOCK_ID = "monitor-check";
 const LOCK_DURATION = 3 * 60 * 1000;
 
-export async function acquireCronLock() {
+export async function acquireCronLock(lockId = DEFAULT_LOCK_ID) {
   const ownerToken = randomUUID();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + LOCK_DURATION);
   try {
     const lock = await CronLock.findOneAndUpdate(
       {
-        _id: LOCK_ID,
+        _id: lockId,
         expiresAt: { $lte: now },
       },
       {
@@ -23,7 +23,7 @@ export async function acquireCronLock() {
       },
       {
         upsert: true,
-        new: true,
+        returnDocument: "after",
       },
     );
 
@@ -35,10 +35,13 @@ export async function acquireCronLock() {
     throw error;
   }
 }
-export async function renewCronLock(ownerToken: string) {
+export async function renewCronLock(
+  ownerToken: string,
+  lockId = DEFAULT_LOCK_ID,
+) {
   const result = await CronLock.updateOne(
     {
-      _id: LOCK_ID,
+      _id: lockId,
       ownerToken,
       expiresAt: { $gt: new Date() },
     },
@@ -50,9 +53,12 @@ export async function renewCronLock(ownerToken: string) {
   );
   return result.modifiedCount === 1;
 }
-export async function releaseCronLock(ownerToken: string) {
+export async function releaseCronLock(
+  ownerToken: string,
+  lockId = DEFAULT_LOCK_ID,
+) {
   await CronLock.deleteOne({
-    _id: LOCK_ID,
+    _id: lockId,
     ownerToken,
   });
 }

@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Clock,
+  ExternalLink,
   FolderKanban,
   Globe,
   Loader2,
@@ -263,6 +264,16 @@ export default function ProjectDetailsClient({
           <span>Project ID: {project._id}</span>
 
           <span>Created: {formatDate(project.createdAt)}</span>
+
+          {project.publicStatusEnabled && (
+            <Link
+              href={`/status/${project.slug}`}
+              className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+            >
+              <ExternalLink size={12} aria-hidden="true" />
+              Public Status Page (/status/{project.slug})
+            </Link>
+          )}
         </div>
       </section>
 

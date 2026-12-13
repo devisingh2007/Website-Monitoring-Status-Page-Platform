@@ -51,9 +51,15 @@ export default function MonitorDetailsClient({
 }: MonitorDetailsClientProps) {
   const router = useRouter();
 
+  const [syncedInitialMonitor, setSyncedInitialMonitor] =
+    useState(initialMonitor);
   const [monitor, setMonitor] = useState<SerializedMonitorItem | null>(
     initialMonitor,
   );
+  if (initialMonitor !== syncedInitialMonitor) {
+    setSyncedInitialMonitor(initialMonitor);
+    setMonitor(initialMonitor);
+  }
   const [optimisticMonitor, setOptimisticMonitor] = useOptimistic(
     monitor,
     (current, next: { enabled: boolean; status: "operational" | "paused" }) =>

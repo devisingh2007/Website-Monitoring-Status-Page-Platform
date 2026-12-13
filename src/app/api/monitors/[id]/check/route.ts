@@ -80,6 +80,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       CACHE_TAGS.dashboard,
       CACHE_TAGS.analytics,
       CACHE_TAGS.adminOverview,
+      CACHE_TAGS.statusPages,
       ...(incidentsChanged ? [CACHE_TAGS.incidents] : []),
     ]);
     return NextResponse.json({

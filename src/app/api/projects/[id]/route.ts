@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import {
   CACHE_TAGS,
   revalidateCacheTags,
+  statusPageTag,
   userProjectsTag,
 } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
@@ -232,6 +233,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
+    const previousSlug = project.slug;
     if (parsed.data.name !== undefined) project.set("name", parsed.data.name);
     if (parsed.data.description !== undefined) {
       project.set("description", parsed.data.description);
@@ -240,11 +242,20 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (parsed.data.isActive !== undefined) {
       project.set("isActive", parsed.data.isActive);
     }
+    if (parsed.data.publicStatusEnabled !== undefined) {
+      project.set("publicStatusEnabled", parsed.data.publicStatusEnabled);
+    }
+    if (parsed.data.publicStatusNoIndex !== undefined) {
+      project.set("publicStatusNoIndex", parsed.data.publicStatusNoIndex);
+    }
 
     await project.save();
 
     revalidateCacheTags([
       CACHE_TAGS.projects,
+      CACHE_TAGS.statusPages,
+      statusPageTag(previousSlug),
+      statusPageTag(project.slug),
       ...(project.userId ? [userProjectsTag(project.userId.toString())] : []),
       CACHE_TAGS.analytics,
       CACHE_TAGS.adminOverview,
