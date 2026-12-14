@@ -68,11 +68,15 @@ export function getServerEnv(): ServerEnv {
     return cachedServerEnv;
   }
 
+  const resolvedAppUrl =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined);
+
   const parsed = serverEnvSchema.safeParse({
     MONGODB_URI: process.env.MONGODB_URI,
     AUTH_SECRET: process.env.AUTH_SECRET,
     CRON_SECRET: process.env.CRON_SECRET,
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_APP_URL: resolvedAppUrl,
     ADMIN_SETUP_SECRET: process.env.ADMIN_SETUP_SECRET,
     NEXT_PUBLIC_WEB_VITALS_ENDPOINT:
       process.env.NEXT_PUBLIC_WEB_VITALS_ENDPOINT,

@@ -135,7 +135,7 @@ export async function runMonitorCheck(
             lockedUntil: null,
           },
         },
-        { new: true },
+        { returnDocument: "after" },
       )
         .select("status")
         .lean(),
