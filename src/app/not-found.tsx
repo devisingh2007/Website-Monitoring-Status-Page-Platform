@@ -20,7 +20,7 @@ export default function NotFound() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            Return to Workspace
+            Back to Home
           </Link>
           <Link
             href="/login"

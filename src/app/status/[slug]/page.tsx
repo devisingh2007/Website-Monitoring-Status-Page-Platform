@@ -218,7 +218,10 @@ export default function PublicStatusPage(props: StatusRouteProps) {
 
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5 text-slate-900">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 rounded-xl px-1 py-1 text-slate-900"
+          >
             <div className="relative h-8 w-8 shrink-0">
               <Image
                 src="/ArgusSiteSentinel-logo.png"
@@ -231,7 +234,7 @@ export default function PublicStatusPage(props: StatusRouteProps) {
             <span className="text-base font-bold tracking-tight">
               ArgusSiteSentinel
             </span>
-          </div>
+          </Link>
 
           <Link
             href="/login"

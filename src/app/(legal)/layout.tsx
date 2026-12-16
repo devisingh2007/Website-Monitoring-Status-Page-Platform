@@ -18,7 +18,7 @@ export default function LegalLayout({
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
           <Link
-            href="/login"
+            href="/"
             className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-slate-900"
           >
             <div className="relative h-8 w-8 shrink-0">
@@ -39,6 +39,9 @@ export default function LegalLayout({
             aria-label="Legal navigation"
             className="flex items-center gap-4 text-sm font-medium text-slate-600"
           >
+            <Link href="/" className="hover:text-slate-900 hover:underline">
+              Home
+            </Link>
             <Link
               href="/privacy"
               className="hover:text-slate-900 hover:underline"

@@ -66,7 +66,7 @@ export async function proxy(request: NextRequest) {
 
   if (isRootPath) {
     if (!session) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return NextResponse.next();
     }
 
     const redirectResponse = NextResponse.redirect(

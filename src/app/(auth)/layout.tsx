@@ -42,7 +42,7 @@ export default function AuthLayout({
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link
-            href="/login"
+            href="/"
             className="flex items-center gap-3 rounded-xl px-2 py-1"
           >
             <div className="relative h-11 w-11 shrink-0">
@@ -73,6 +73,10 @@ export default function AuthLayout({
         </main>
 
         <footer className="flex items-center justify-center gap-4 text-xs text-slate-500">
+          <Link href="/" className="hover:text-slate-700 hover:underline">
+            Home
+          </Link>
+          <span aria-hidden="true">·</span>
           <Link
             href="/privacy"
             className="hover:text-slate-700 hover:underline"
