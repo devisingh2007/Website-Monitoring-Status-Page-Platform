@@ -15,9 +15,26 @@ async function assertNoCriticalAxeViolations(page: Page, routeLabel: string) {
 }
 
 test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
-  test("public legal & auth routes render accessibly and handle 404s", async ({
+  test("unauthenticated landing page, public legal & auth routes render accessibly and handle 404s", async ({
     page,
   }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole("heading", {
+        name: "Monitor every endpoint. Catch outages before your users do.",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Create Client Account/i }).first(),
+    ).toHaveAttribute("href", "/register");
+    await expect(
+      page.getByRole("link", { name: /Sign In/i }).first(),
+    ).toHaveAttribute("href", "/login");
+    await page.getByRole("tab", { name: "Public Status" }).click();
+    await expect(page.getByText("All Systems Operational")).toBeVisible();
+    await assertNoCriticalAxeViolations(page, "/");
+
     await page.goto("/login");
     await expect(
       page.getByRole("heading", { name: "Sign in to your account" }),
@@ -86,6 +103,10 @@ test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
       page.getByRole("heading", { name: "Dashboard Overview" }),
     ).toBeVisible();
     await assertNoCriticalAxeViolations(page, "/dashboard");
+
+    // Authenticated client visiting / redirects to /dashboard
+    await page.goto("/");
+    await page.waitForURL("**/dashboard");
 
     // Role isolation: client cannot access admin page or admin APIs
     await page.goto("/admin");
@@ -180,5 +201,9 @@ test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
       page.getByRole("heading", { name: "Platform Overview" }),
     ).toBeVisible();
     await assertNoCriticalAxeViolations(page, "/admin");
+
+    // Authenticated admin visiting / redirects to /admin
+    await page.goto("/");
+    await page.waitForURL("**/admin");
   });
 });
