@@ -18,8 +18,8 @@ export default function OpenGraphImage() {
         justifyContent: "space-between",
         padding: "64px 72px",
         background:
-          "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1d4ed8 100%)",
-        color: "#f8fafc",
+          "linear-gradient(135deg, #091428 0%, #0e1d38 58%, #1649d8 100%)",
+        color: "#f6f9fc",
         fontFamily: "system-ui, sans-serif",
       }}
     >
@@ -31,7 +31,7 @@ export default function OpenGraphImage() {
           fontSize: "28px",
           fontWeight: 700,
           letterSpacing: "-0.02em",
-          color: "#93c5fd",
+          color: "#38bdf8",
         }}
       >
         <div
@@ -75,7 +75,7 @@ export default function OpenGraphImage() {
           display: "flex",
           gap: "24px",
           fontSize: "20px",
-          color: "#e2e8f0",
+          color: "#bae6fd",
         }}
       >
         <span>24/7 HTTP Checks</span>

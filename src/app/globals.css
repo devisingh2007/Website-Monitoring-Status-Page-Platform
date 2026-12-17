@@ -1,24 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f6f9fc;
+  --foreground: #091326;
 
   --surface-card: #ffffff;
-  --surface-muted: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --surface-muted: #edf2f8;
+  --border-subtle: #dce5f0;
+  --border-strong: #c3d1e4;
 
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: #eff6ff;
+  --primary: #1649d8;
+  --primary-hover: #1e3a8a;
+  --primary-soft: #eef4ff;
 
-  --success: #16a34a;
-  --danger: #dc2626;
+  --sentinel-navy: #091428;
+  --sentinel-navy-elevated: #0e1d38;
+  --sentinel-navy-border: #1e355c;
+  --sentinel-cyan: #0e7490;
+  --sentinel-cyan-bright: #38bdf8;
+  --sentinel-cyan-hint: #7dd3fc;
+
+  --success: #047857;
+  --danger: #b91c1c;
   --warning: #d97706;
 
-  --muted: #64748b;
-  --border: #e2e8f0;
+  --muted: #475569;
+  --border: #dce5f0;
   --card: #ffffff;
 }
 
@@ -64,6 +71,58 @@
   :is(a, button, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .landing-hero-title {
+    font-size: clamp(2.125rem, 1.5rem + 2.2vw, 3.25rem);
+    line-height: 1.08;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+
+  .landing-section-title {
+    font-size: clamp(1.625rem, 1.25rem + 1.1vw, 2.125rem);
+    line-height: 1.18;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  .landing-prose {
+    max-width: 60ch;
+    text-wrap: pretty;
+  }
+
+  .landing-tab[aria-selected="true"] {
+    border-block-end-color: var(--primary);
+    color: var(--primary);
+  }
+
+  @media (forced-colors: active) {
+    .landing-tab[aria-selected="true"] {
+      border-block-end-color: Highlight;
+      color: Highlight;
+    }
+  }
+}
+
+@keyframes landing-section-reveal {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .landing-reveal {
+      animation: landing-section-reveal linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
   }
 }
 

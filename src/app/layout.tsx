@@ -13,7 +13,7 @@ const geistSans = Geist({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f8fafc",
+  themeColor: "#f6f9fc",
 };
 
 const defaultDescription =

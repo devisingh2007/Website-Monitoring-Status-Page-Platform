@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Monitor websites and APIs, track uptime, and manage incidents with ArgusSiteSentinel.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f8fafc",
-    theme_color: "#2563eb",
+    background_color: "#f6f9fc",
+    theme_color: "#1649d8",
     icons: [
       {
         src: "/favicon.ico",
