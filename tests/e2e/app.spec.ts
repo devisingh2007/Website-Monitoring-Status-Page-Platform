@@ -22,7 +22,7 @@ test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(
       page.getByRole("heading", {
-        name: "Monitor every endpoint. Catch outages before your users do.",
+        name: "Monitor every endpoint. Catch outages before users notice.",
       }),
     ).toBeVisible();
     await expect(
@@ -31,7 +31,7 @@ test.describe("ArgusSiteSentinel E2E & Accessibility", () => {
     await expect(
       page.getByRole("link", { name: /Sign In/i }).first(),
     ).toHaveAttribute("href", "/login");
-    await page.getByRole("tab", { name: "Public Status" }).click();
+    await page.getByRole("tab", { name: "Status" }).click();
     await expect(page.getByText("All Systems Operational")).toBeVisible();
     await assertNoCriticalAxeViolations(page, "/");
 

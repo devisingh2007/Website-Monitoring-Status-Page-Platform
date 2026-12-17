@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import LandingFaq from "@/components/landing/LandingFaq";
 import LandingHeader from "@/components/landing/LandingHeader";
@@ -21,31 +21,54 @@ describe("Landing page components", () => {
     vi.restoreAllMocks();
   });
 
-  it("switches interactive workspace preview tabs, range filters, and status maintenance preview", async () => {
+  it("supports endpoint selection, range toggles, keyboard tab navigation, and maintenance simulation", async () => {
     const user = userEvent.setup();
     render(<LandingPreview />);
 
     expect(screen.getByText("1,152")).toBeInTheDocument();
+    expect(
+      screen.getByText("Public API Gateway — Availability & Latency"),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /Marketing Website/i }),
+    );
+    expect(
+      screen.getByText("Marketing Website — Availability & Latency"),
+    ).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "30d" }));
     expect(screen.getByText("99.91%")).toBeInTheDocument();
     expect(screen.getByText("34,560")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Incidents" }));
-    expect(screen.getByText("Public API Gateway is down")).toBeInTheDocument();
-    expect(screen.getByText("Incident Timeline Updates")).toBeInTheDocument();
+    const workspaceTab = screen.getByRole("tab", { name: "Workspace" });
+    const incidentsTab = screen.getByRole("tab", { name: "Incidents" });
+    const statusTab = screen.getByRole("tab", { name: "Status" });
 
-    await user.click(screen.getByRole("tab", { name: "Public Status" }));
-    expect(screen.getByText("All Systems Operational")).toBeInTheDocument();
+    workspaceTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(incidentsTab).toHaveFocus();
+    expect(incidentsTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Public API Gateway is down")).toBeVisible();
+
+    await user.keyboard("{ArrowRight}");
+    expect(statusTab).toHaveFocus();
+    expect(statusTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("All Systems Operational")).toBeVisible();
 
     await user.click(
       screen.getByRole("button", { name: "Simulate Maintenance" }),
     );
-    expect(
-      screen.getByText("Scheduled Maintenance Underway"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Scheduled Maintenance Underway")).toBeVisible();
+
+    await user.keyboard("{Home}");
+    statusTab.focus();
+    await user.keyboard("{Home}");
+    expect(workspaceTab).toHaveFocus();
+    expect(workspaceTab).toHaveAttribute("aria-selected", "true");
   });
 
-  it("toggles FAQ accordion items with proper aria-expanded state", async () => {
+  it("toggles FAQ disclosures and reveals matched content on beforematch", async () => {
     const user = userEvent.setup();
     render(<LandingFaq items={FAQ_ITEMS} />);
 
@@ -59,6 +82,9 @@ describe("Landing page components", () => {
     expect(firstButton).toHaveAttribute("aria-expanded", "true");
     expect(secondButton).toHaveAttribute("aria-expanded", "false");
 
+    const secondPanel = document.getElementById(`faq-panel-${FAQ_ITEMS[1].id}`);
+    expect(secondPanel).toHaveAttribute("hidden", "until-found");
+
     await user.click(secondButton);
     expect(firstButton).toHaveAttribute("aria-expanded", "false");
     expect(secondButton).toHaveAttribute("aria-expanded", "true");
@@ -66,6 +92,12 @@ describe("Landing page components", () => {
 
     await user.click(secondButton);
     expect(secondButton).toHaveAttribute("aria-expanded", "false");
+
+    // Browser Find-in-Page fires beforematch on a hidden="until-found" panel
+    if (secondPanel) {
+      fireEvent(secondPanel, new Event("beforematch"));
+    }
+    expect(secondButton).toHaveAttribute("aria-expanded", "true");
   });
 
   it("toggles mobile header navigation and closes on Escape", async () => {
@@ -82,12 +114,12 @@ describe("Landing page components", () => {
       screen.getByRole("button", { name: "Close navigation menu" }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.getByRole("navigation", { name: "Mobile navigation" }),
+      screen.getByRole("navigation", { name: "Mobile" }),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
     expect(
-      screen.queryByRole("navigation", { name: "Mobile navigation" }),
+      screen.queryByRole("navigation", { name: "Mobile" }),
     ).not.toBeInTheDocument();
   });
 });
