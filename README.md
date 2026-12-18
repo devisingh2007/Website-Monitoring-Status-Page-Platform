@@ -2,6 +2,8 @@
 
 A full-stack website and API monitoring, incident management, and uptime analytics platform built on Next.js 16 App Router with React 19, Cache Components + Partial Prerendering (PPR), and MongoDB.
 
+**Live App:** [website-monitoring](https://website-monitoring-live.vercel.app/)
+
 ## Overview
 
 ArgusSiteSentinel enables administrators and workspace clients to organize endpoints into projects, execute scheduled or on-demand HTTP(S) health checks, manage automated and manual incidents with timeline updates, and inspect availability and latency trends across configurable ranges.
